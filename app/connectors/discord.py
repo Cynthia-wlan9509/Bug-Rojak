@@ -40,7 +40,7 @@ def _response_json(response: httpx.Response):
 
 def _is_player(message: dict) -> bool:
     return message.get("type", 0) in (0, 19) and not (
-        message.get("author", {}).get("bot") or message.get("webhook_id")
+        (message.get("author") or {}).get("bot") or message.get("webhook_id")
     )
 
 
@@ -69,7 +69,11 @@ def fetch_new(chan: str) -> list[Report]:
         if not text.strip() or _reply_target(message) is not None:
             continue
         msg = str(message["id"])
-        reports.append(Report(id=f"D{msg[-4:]}", text=text, lang="", msg=msg, chan=chan))
+        author = (message.get("author") or {}).get("id")
+        reports.append(Report(
+            id=f"D{msg[-4:]}", text=text, lang="", msg=msg, chan=chan,
+            author=str(author) if author is not None else "",
+        ))
     return reports
 
 

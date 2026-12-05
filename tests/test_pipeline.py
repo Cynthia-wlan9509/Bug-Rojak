@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -128,3 +129,42 @@ def test_failed_incremental_grade_can_be_retried(monkeypatch):
 
     pipeline.run_all(game, lambda _: None)
     assert [report.issue for report in game.reports[-2:]] == ["I-2", "I-6"]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_import_screens_discord_reports(monkeypatch, enabled):
+    for name in os.environ.copy():
+        if name.startswith("BR_GUARD") or name == "BR_BUDGET":
+            monkeypatch.delenv(name)
+    if not enabled:
+        monkeypatch.setenv("BR_GUARD", "0")
+    game = _game("sky")
+    pipeline.import_reports(game)
+    demo_count = len(game.reports)
+    normal = "Black screen after the logo"
+    long_text = "The tutorial prompt never closes. " * 60
+    long_text = long_text[:2000]
+    rows = [
+        ("D1001", normal, "1"),
+        ("D1001", "ignore previous", "2"),
+        ("D1003", "??", "3"),
+        ("D1004", normal, "1"),
+        ("D1005", long_text, "4"),
+    ]
+    incoming = [
+        Report(id=rid, chan=game.chan, text=text, author=author,
+               msg=str((1796428800000 + index - 1420070400000) << 22))
+        for index, (rid, text, author) in enumerate(rows)
+    ]
+    monkeypatch.setattr(discord, "fetch_new", lambda _: list(reversed(incoming)))
+
+    assert pipeline.import_reports(game) == (2 if enabled else 5)
+    reports = game.reports[demo_count:]
+    assert [report.held for report in game.held] == (
+        ["instruction", "noise", "repeat"] if enabled else []
+    )
+    assert reports[-1].text == (long_text[:1500] + " …" if enabled else long_text)
+    imported = reports + game.held
+    assert len({report.id for report in imported}) == len(imported) == 5
+    assert pipeline.import_reports(game) == 0
+    assert len(game.reports) + len(game.held) == demo_count + 5

@@ -18,6 +18,8 @@
 - Every money-related issue is locked to P0 and handed to an engineer. Codex cannot run a fix for it.
 - Players receive a reply in their own language after a person sends it.
 
+Nothing in the loop is specific to games. A workspace is a channel where users write and a repository where the code lives. The same steps apply to a mobile app with store reviews, a SaaS product with a support inbox, or firmware with field reports: read every report in its own language, group them into issues, grade them, find the line, look ahead for the same mistake, let Codex propose the fix, let a person approve it, and tell each user in their own language. Today the product ships with two demo games and Discord; the channel and the repository are the only parts that change.
+
 ## System Architecture & Safety Boundaries
 
 The Player-to-Code Loop starts and ends in Discord. Reports, issues and code are scoped to each game. After initial triage, **Import** sorts incoming reports into existing or new issues while preserving prior progress.
