@@ -5,6 +5,7 @@
 | Date | December 5, 2026 |
 | Track | AI-Native Products & Operations / Domain-Specific AI |
 | Status | Working demo |
+| Live demo | https://bug-rojak-production.up.railway.app (mock mode: no real model, no Discord) |
 
 ## Project Overview
 
@@ -44,7 +45,7 @@ Codex writes only to a repair branch in a local copy. Approval merges into that 
 
 ### Non-Goals
 
-Bug Rojak works alongside existing ticketing systems. The current demo uses Discord and small game repositories. For larger repositories, a feature map narrows the search to a few files before the agent reads them. Additional channels are future work.
+Bug Rojak works alongside existing ticketing systems. The demo uses Discord and two small game repositories. Any local folder or public GitHub repository can be connected from the Repository page. The feature map is optional and chosen when a repository is connected. Built from the code with no model calls, it draws the repository as a graph of files and the references between them (a tree view is also available), marks the files where issues were found, and narrows the search to a few files before the agent reads them. Additional channels are future work.
 
 ## How We Used Codex
 
@@ -63,8 +64,10 @@ Bug Rojak works alongside existing ticketing systems. The current demo uses Disc
 | Grouping on 55 public bug reports | 17 merges made on its own, 0 wrong; 26 of 39 duplicate pairs found once a person confirms the flagged ones; language read correctly for 55 of 55 |
 | Code search on the two demo games | 6 of 6 issue descriptions located in the right file |
 | Code search on a 22-file, 275,000-character open-source library | 7 of 8 issue descriptions located in the right file |
-| Pull requests merged on site | 27 |
-| Automated tests | 115 passing |
+| Feature map on an outside repository | A public GitHub library (35 files) connected and mapped in under 2 seconds, with no model calls |
+| Declarations read by the feature map | JavaScript, TypeScript, Python, C#, Go, Rust and Lua, checked with one sample each |
+| Pull requests merged on site | 32 |
+| Automated tests | 119 passing |
 
 The 55 reports are public GitHub issues of the open-source game Cataclysm: Dark Days Ahead, in English, Thai, Malay and Chinese (some translated for the test), with contributors anonymized. The expected groups follow the duplicate marks made by its maintainers. The test data is not part of this repository. Model results were measured once with the model used in the demo.
 

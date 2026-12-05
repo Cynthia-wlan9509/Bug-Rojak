@@ -12,7 +12,7 @@ window.brGraph = (canvas, info, entries, hits, open, text) => {
     incoming[target] = (incoming[target] || 0) + 1;
   }));
   const kept = entries.length <= LIMIT ? entries : [...entries]
-    .sort((a, b) => (degree[b.file] || 0) - (degree[a.file] || 0))
+    .sort((a, b) => (hits[b.file] ? 1e6 : 0) + (degree[b.file] || 0) - (hits[a.file] ? 1e6 : 0) - (degree[a.file] || 0))
     .slice(0, LIMIT);
   const folders = [...new Set(kept.map(entry => entry.file.includes("/") ? entry.file.split("/")[0] : ""))].sort();
   const nodes = kept.map((entry, index) => {
