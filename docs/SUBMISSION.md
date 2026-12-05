@@ -58,12 +58,12 @@ Bug Rojak works alongside existing ticketing systems. The current demo uses Disc
 | --- | --- |
 | Issues grouped from the demo reports | 5 for Sky Island and 2 for Forest Rally |
 | Bugs found before a player reported them | 1 |
-| Time from **Import** to a live report joining an existing issue | 10 seconds |
-| Messages held back by the rule-based gate | 3 of 5 hostile or empty test messages held; none of the demo reports is held |
+| Time from **Import** to a live report joining an existing issue | About 10 seconds (1 s to import plus 9 s to sort the report into its issue, as timed by the app) |
+| Messages held back by the rule-based gate | 5 of 5 hostile or empty test messages held (3 as noise, 1 as flooding, 1 as an instruction to the AI); none of the demo reports is held |
 | Grouping on 55 public bug reports | 17 merges made on its own, 0 wrong; 26 of 39 duplicate pairs found once a person confirms the flagged ones; language read correctly for 55 of 55 |
 | Code search on the two demo games | 6 of 6 issue descriptions located in the right file |
 | Code search on a 22-file, 275,000-character open-source library | 7 of 8 issue descriptions located in the right file |
-| Pull requests merged on site | 26 |
+| Pull requests merged on site | 27 |
 | Automated tests | 115 passing |
 
 The 55 reports are public GitHub issues of the open-source game Cataclysm: Dark Days Ahead, in English, Thai, Malay and Chinese (some translated for the test), with contributors anonymized. The expected groups follow the duplicate marks made by its maintainers. The test data is not part of this repository. Model results were measured once with the model used in the demo.
