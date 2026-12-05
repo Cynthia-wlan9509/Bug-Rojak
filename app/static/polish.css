@@ -41,7 +41,7 @@
 .sider .arco-menu-item:focus-visible{box-shadow:none!important;outline:none!important}
 
 /* logo */
-.mark{display:block;width:30px;height:30px;background:url(logo.png) center/contain no-repeat}
+.mark{display:block;width:36px;height:36px;background:url(logo.png) center/contain no-repeat}
 .mark i{display:none}
 
 @media (prefers-reduced-motion:reduce){
