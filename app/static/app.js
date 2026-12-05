@@ -823,8 +823,10 @@
           html`<${Space} wrap>
             <${Input.Password} style=${{width:220}} placeholder=${S.api.key ? L("Key saved","key 已保存") : "sk-…"}
               disabled=${chosen!=="api" || isBusy()} value=${apiKey} onChange=${value=>{apiKey=value;force();}}/>
-            <${Input} style=${{width:150}} placeholder="model" disabled=${chosen!=="api" || isBusy()}
-              value=${model} onChange=${value=>{apiModel=value;force();}}/>
+            <${Select} style=${{width:190}} placeholder="model" allowCreate=${true} showSearch=${true}
+              disabled=${chosen!=="api" || isBusy()} value=${model} onChange=${value=>{apiModel=value ?? "";force();}}
+              options=${["gpt-6.2-sol","gpt-6.2-astra","gpt-6.1-sol","gpt-6.1-terra","gpt-6-luna","gpt-5.3-codex"]
+                .map(name=>({value:name,label:name}))}/>
             <${Button} size="small" ...${actionState("/agent",api)} disabled=${chosen!=="api" || actionState("/agent",api).disabled}
               onClick=${()=>choose(api)}>${L("Use this key","用这个 key")}<//>
             ${S.agent==="api" && OK()}
