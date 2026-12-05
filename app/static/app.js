@@ -25,6 +25,53 @@
   const OK = (text=L("Connected","已连接")) => html`<${Badge} status="success" text=${text}/>`;
   const stage = name => name === "Live" ? L("Live","已上线") : L("Beta","内测");
   const plural = n => n === 1 ? "" : "s";
+  const chgShut = {};
+  function chgFiles(diff) {
+    const files = [];
+    let currentFile;
+    for (const line of diff || []) {
+      if (line.k === "file") {
+        currentFile = {file:line.t, add:0, del:0, lines:[]};
+        files.push(currentFile);
+      } else if (currentFile) {
+        currentFile.lines.push(line);
+        if (line.k === "add") currentFile.add++;
+        if (line.k === "del") currentFile.del++;
+      }
+    }
+    return files;
+  }
+
+  function Chg(issue, force) {
+    const fs = chgFiles(issue.fix.diff);
+    const n = fs.length;
+    if (!n) return null;
+    const A = fs.reduce((total, file) => total + file.add, 0);
+    const D = fs.reduce((total, file) => total + file.del, 0);
+    return html`<div className="chg">
+      <div className="chg-h">
+        <span className="g"><b>${L(`Edited ${n} file${plural(n)}`,`改了 ${n} 个文件`)}</b></span>
+        <span className="pm"><i className="a">+${A}</i><i className="d">−${D}</i></span>
+        <span className="car"></span>
+      </div>
+      ${fs.map(({file,add,del,lines},index) => {
+        const key = `${issue.id}:${file}`;
+        const shut = chgShut[key];
+        return html`<${React.Fragment} key=${index}>
+          <div className="chg-f" onClick=${() => {
+            if (chgShut[key]) delete chgShut[key];
+            else chgShut[key] = true;
+            force();
+          }}>
+            <span className="g"><code className="chip">${file}</code></span>
+            <span className="pm"><i className="a">+${add}</i><i className="d">−${del}</i></span>
+            <span className="car">${shut ? "▸" : "▾"}</span>
+          </div>
+          ${!shut && Code(lines,"diff")}
+        <//>`;
+      })}
+    </div>`;
+  }
   const reportCount = n => L(`${n} report${plural(n)}`,`${n} 条报告`);
   const heading = title => html`<h1 className="h1">${title}</h1>`;
   const intro = () => null;
@@ -602,12 +649,10 @@
         `Codex 在自己的分支上改了 ${n} 个文件。你批准之前什么都不会发布。`)}`,
         html`<${Space} wrap>${action("reject",undefined,L("Reject","驳回"))}${action("approve","primary",L("Approve fix","批准修复"))}<//>`)
       : Act("ok",html`<b>${L(`Fixed by ${i.fixedBy}.`,`已修好：${fixedBy(i.fixedBy)}。`)}</b>${reports ? " "+ready : ""}`,reports && openReplies);
-    const files=[...new Set(spots.map(spot=>spot.file))];
     return html`${result}
       <div>${i.fix.summary}${n>1 ? L(` Same change in all ${n} places.`,`${n} 处是同样的改法。`) : ""}</div>
-      <${Space} wrap style=${{margin:"8px 0"}}>${files.map(file=>html`<${Tag} key=${file} bordered>${file}<//>`)}<//>
-      <div className="sub">${L(`Branch ${i.fix.branch} · a copy of the repository · no network`,`分支 ${i.fix.branch} · 仓库副本 · 不联网`)}</div>
-      ${Code(i.fix.diff || [],"diff")}`;
+      <div className="sub" style=${{marginTop:6}}>${L("Branch ","分支 ")}<code className="chip">${i.fix.branch}</code>${L(" · a copy of the repository · no network"," · 仓库副本 · 不联网")}</div>
+      ${Chg(i, force)}`;
   }
 
   function issuesPage(force) {

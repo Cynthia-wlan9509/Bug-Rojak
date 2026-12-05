@@ -1,4 +1,5 @@
 import json
+import os
 
 import httpx
 import pytest
@@ -190,3 +191,16 @@ def test_token_requires_a_configured_channel(transport, monkeypatch):
     monkeypatch.setenv("DISCORD_CHANNELS", "{}")
     with pytest.raises(ValueError, match="no valid channel ID"):
         discord.fetch_followups(CHAN, None)
+
+
+def test_fetch_new_sets_author_and_omits_shot(transport, monkeypatch):
+    for name in os.environ.copy():
+        if name.startswith("BR_GUARD") or name == "BR_BUDGET":
+            monkeypatch.delenv(name)
+    message = _message(10001, "Black screen after the logo",
+                       attachments=[{"id": "7", "filename": "screen.png"}])
+    message["author"]["id"] = "12345"
+    transport(lambda request: httpx.Response(200, json=[message]))
+    report, = discord.fetch_new(CHAN)
+    assert report.author == "12345"
+    assert "shot" not in report.model_dump(exclude_none=True)
