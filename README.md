@@ -25,6 +25,10 @@ People resolve uncertain merges, approve or reject the diff, and decide when to 
 
 ## Explicit Safety Boundaries & Non-Goals
 
+- Player text is untrusted input. Every Discord message passes a rule-based gate before any agent reads it. Noise, repeats, floods and messages that try to instruct the AI are held back, and a person can release any of them. Attachments are never read.
+- The agent that edits code never reads a player's own words. It gets the issue title as fenced data and the listed files, may change only those files on its own branch, and a person approves the diff.
+- Card numbers and email addresses are removed before a message is stored or sent to the agent.
+
 Money-related issues are locked to P0 and routed to an engineer. Codex fixes run on branches in a local copy. The original directory stays untouched. If source lookup finds no match, code work stops there. Bug Rojak works alongside existing ticketing systems. Large production repositories and additional intake channels are next.
 
 ## Quick Start & Live Demo Walkthrough
