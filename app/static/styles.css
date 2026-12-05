@@ -239,3 +239,16 @@ body:has(.grip.on,.sgrip.on) { user-select: none; cursor: col-resize }
 .codeb.diff div{border-left:3px solid transparent}
 .codeb.diff .add{border-left-color:rgb(var(--green-6))}
 .codeb.diff .del{border-left-color:rgb(var(--red-6))}
+/* feature map tree */
+.ft{list-style:none;margin:0;padding:0 0 0 9px}
+.ft>li{position:relative;padding:6px 0 0 24px}
+.ft>li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1.5px solid var(--color-border-3)}
+.ft>li:last-child::before{display:none}
+.ft>li::after{content:"";position:absolute;left:0;top:0;width:16px;height:19px;border:solid var(--color-border-3);border-width:0 0 1.5px 1.5px;border-bottom-left-radius:8px}
+.fn{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-height:26px}
+.fn code{font:600 13.5px/1.7 Consolas,monospace}
+.fn .g{flex:1;min-width:120px}
+.fn .fr{font-size:15px}
+.fn .fd{color:var(--color-text-2)}
+.fn .fk{width:9px;height:9px;border-radius:3px;flex:none}
+.fn .fx{font-weight:400;font-size:12.5px;padding:0 8px;border-radius:6px;background:var(--color-fill-2);color:var(--color-text-2)}
