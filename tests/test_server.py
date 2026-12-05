@@ -577,7 +577,15 @@ def test_connect_another_repository(client, monkeypatch, tmp_path):
     state = client.post("/api/games/sky/repo", json={"source": str(repo)}).json()
     game = next(game for game in state["games"] if game["id"] == "sky")
     assert game["code"] is True and game["files"] == 1 and Path(game["repo"]) == repo.resolve()
-    assert state["map"] == [{"file": "src/shop.py", "lines": 3, "about": "shop", "symbols": ["buy"]}]
+    assert state["map"] == [
+        {"file": "src/shop.py", "lines": 3, "about": "shop", "symbols": ["buy"], "links": []},
+    ]
+
+    state = client.post("/api/games/sky/repo", json={"map": False}).json()
+    assert state["map"] == [] and next(game for game in state["games"] if game["id"] == "sky")["fmap"] is False
+    assert client.post("/api/games/sky/repo", json={"map": "yes"}).status_code == 400
+    assert client.post("/api/games/sky/repo", json={"map": None}).status_code == 400
+    assert client.post("/api/games/sky/repo", json={"map": True}).json()["map"] != []
 
     state = client.post("/api/reset").json()
     assert next(game for game in state["games"] if game["id"] == "sky")["repo"] == "demo_game/sky-island"

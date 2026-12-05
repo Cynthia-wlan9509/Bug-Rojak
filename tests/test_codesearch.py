@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from app import llm
-from app.codesearch import feature_map, find_origin
+from app.codesearch import feature_map, file_links, find_origin
 from app.schema import Issue, Report
 
 
@@ -150,3 +150,20 @@ def test_feature_map_nested_paths_and_languages(tmp_path):
     assert entries["main.go"]["symbols"] == ["Start"]
     assert entries["ui.lua"]["symbols"] == ["M.open"]
     assert entries["README.md"] == {"file": "README.md", "lines": 2, "about": "", "symbols": []}
+
+
+def test_file_links_from_imports_and_shared_names(tmp_path):
+    links = file_links(REPO)
+    assert "assets.js" in links["startup.js"]
+    assert "shop.js" in links["wallet.js"]
+    assert "startup.js" not in links["startup.js"]
+
+    (tmp_path / "Scripts").mkdir()
+    (tmp_path / "Scripts" / "Wallet.cs").write_text(
+        "public class Wallet {\n    public void GrantGems() { }\n}\n", encoding="utf-8"
+    )
+    (tmp_path / "Shop.cs").write_text(
+        "public class Shop {\n    void Buy() { wallet.GrantGems(); }\n}\n", encoding="utf-8"
+    )
+    assert file_links(tmp_path) == {"Shop.cs": ["Scripts/Wallet.cs"], "Scripts/Wallet.cs": []}
+    assert file_links(tmp_path / "missing") == {}
