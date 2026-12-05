@@ -2,6 +2,8 @@
 
 **Every bug report. Any language. Read. Fixed. Answered.**
 
+Live demo (mock mode, no real model or Discord): https://bug-rojak-production.up.railway.app
+
 ## Why It Exists
 
 Players report bugs in their own language, sometimes with just a screenshot and no message. The demo uses Thai, Malay, Chinese and English. The product accepts reports in other languages too. Bug Rojak connects feedback to the code fix and brings the update back to the player.
@@ -39,6 +41,7 @@ On the Repository page, paste a local folder path or a public GitHub URL to conn
 - Four teammates developed in parallel with separate Codex chats and shared specs.
 - We used Codex to review PRs before merging them.
 - The product uses Codex to locate source and produce a reviewable branch fix.
+- 32 pull requests were merged on site, with 119 automated tests passing.
 
 ## Where This Goes
 
