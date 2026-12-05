@@ -77,7 +77,7 @@ def test_followup_requires_step_one_and_does_not_replace_unhandled(monkeypatch):
     assert not notify.take_followup(game, {**message, "ref": "original", "text": "Again"})
     issue.followup.handled = "Added to this issue"
     monkeypatch.setattr(llm, "is_mock", lambda: False)
-    monkeypatch.setattr(llm, "ask", lambda prompt: f"Translated: {prompt.splitlines()[-1]}")
+    monkeypatch.setattr(llm, "ask", lambda prompt: f"Translated: {prompt.splitlines()[-2]}")
     assert notify.take_followup(game, {**message, "ref": "original", "text": "Again"})
     assert issue.followup.en == "Translated: Again"
 
