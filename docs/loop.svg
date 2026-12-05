@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 576" role="img" aria-label="The Bug Rojak loop: eight steps from a Discord report to a reply, with three human gates">
+<style>
+text{font-family:'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif;fill:#18181B}
+.n{font-size:11.5px;font-weight:700;letter-spacing:1.2px;fill:#15803D}
+.t{font-size:19px;font-weight:700}
+.d{font-size:13.5px;fill:#52525B}
+.h{font-size:15px;font-weight:700}
+.g{font-size:13.5px}
+.b{fill:#FCFCFA;stroke:#18181B;stroke-width:2}
+.x{fill:#FCFCFA;stroke:#32CD32;stroke-width:4}
+.k{fill:#32CD32}
+.o{fill:none;stroke:#52525B;stroke-width:1.5;stroke-dasharray:6 5}
+.m{fill:none;stroke:#B45309;stroke-width:1.5;stroke-dasharray:6 5}
+.w{fill:none;stroke:#18181B;stroke-width:2}
+.v{fill:none;stroke:#52525B;stroke-width:1.5;stroke-dasharray:5 4}
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#18181B"/></marker>
+<marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#52525B"/></marker>
+</defs>
+<rect width="1000" height="576" fill="#F4F4F2"/>
+
+<text class="n" x="24" y="50">PLAYER-TO-CODE LOOP</text>
+<text class="h" x="24" y="76">8 steps · 3 human gates</text>
+
+<rect class="o" x="268" y="20" width="220" height="72"/>
+<text class="h" x="284" y="50">Held back</text>
+<text class="d" x="284" y="71">A person can release it</text>
+
+<rect class="k" x="512" y="20" width="220" height="72"/>
+<text class="h" x="528" y="50">Human gate 1</text>
+<text class="g" x="528" y="71">Resolve uncertain merges</text>
+
+<rect class="m" x="756" y="20" width="220" height="72"/>
+<text class="h" x="772" y="50" style="fill:#B45309">Money issue: always P0</text>
+<text class="d" x="772" y="71">To an engineer, no auto-fix</text>
+
+<rect class="b" x="24" y="124" width="220" height="120"/>
+<text class="n" x="40" y="152">STEP 1</text>
+<text class="t" x="40" y="180">Collect</text>
+<text class="d" x="40" y="205">Discord reports in any</text>
+<text class="d" x="40" y="223">language, or a screenshot</text>
+
+<rect class="b" x="268" y="124" width="220" height="120"/>
+<text class="n" x="284" y="152">STEP 2</text>
+<text class="t" x="284" y="180">Screen</text>
+<text class="d" x="284" y="205">Rules first, zero tokens:</text>
+<text class="d" x="284" y="223">noise, floods, AI commands</text>
+
+<rect class="b" x="512" y="124" width="220" height="120"/>
+<text class="n" x="528" y="152">STEP 3</text>
+<text class="t" x="528" y="180">Read &amp; merge</text>
+<text class="d" x="528" y="205">Reports become issues,</text>
+<text class="d" x="528" y="223">across languages</text>
+
+<rect class="b" x="756" y="124" width="220" height="120"/>
+<text class="n" x="772" y="152">STEP 4</text>
+<text class="t" x="772" y="180">Rank</text>
+<text class="d" x="772" y="205">P0–P3 by open rules:</text>
+<text class="d" x="772" y="223">Codex or an engineer</text>
+
+<rect class="b" x="756" y="332" width="220" height="120"/>
+<text class="n" x="772" y="360">STEP 5</text>
+<text class="t" x="772" y="388">Locate</text>
+<text class="d" x="772" y="413">Finds the file and the line.</text>
+<text class="d" x="772" y="431">A feature map for big repos</text>
+
+<rect class="b" x="512" y="332" width="220" height="120"/>
+<text class="n" x="528" y="360">STEP 6</text>
+<text class="t" x="528" y="388">Look ahead</text>
+<text class="d" x="528" y="413">The same mistake,</text>
+<text class="d" x="528" y="431">in other files</text>
+
+<rect class="x" x="269" y="333" width="218" height="118"/>
+<text class="n" x="284" y="360">STEP 7</text>
+<text class="t" x="284" y="388">Fix</text>
+<text class="d" x="284" y="413">Codex, on its own branch.</text>
+<text class="d" x="284" y="431">No raw player text</text>
+
+<rect class="b" x="24" y="332" width="220" height="120"/>
+<text class="n" x="40" y="360">STEP 8</text>
+<text class="t" x="40" y="388">Reply</text>
+<text class="d" x="40" y="413">In each player's language,</text>
+<text class="d" x="40" y="431">in their own channel</text>
+
+<rect class="k" x="24" y="484" width="220" height="72"/>
+<text class="h" x="40" y="514">Human gate 3</text>
+<text class="g" x="40" y="535">Review and send the reply</text>
+
+<rect class="k" x="268" y="484" width="220" height="72"/>
+<text class="h" x="284" y="514">Human gate 2</text>
+<text class="g" x="284" y="535">Approve or reject the diff</text>
+
+<rect class="o" x="512" y="484" width="464" height="72"/>
+<text class="h" x="528" y="514">Game code: a local copy</text>
+<text class="d" x="528" y="535">The agent works here. The original folder is never changed.</text>
+
+<path class="w" marker-end="url(#a)" d="M244 184H267"/>
+<path class="w" marker-end="url(#a)" d="M488 184H511"/>
+<path class="w" marker-end="url(#a)" d="M732 184H755"/>
+<path class="w" marker-end="url(#a)" d="M866 244V331"/>
+<path class="w" marker-end="url(#a)" d="M756 392H733"/>
+<path class="w" marker-end="url(#a)" d="M512 392H490"/>
+<path class="w" marker-end="url(#a)" d="M268 392H245"/>
+<path class="w" marker-end="url(#a)" d="M134 332V245"/>
+
+<path class="w" marker-start="url(#a)" marker-end="url(#a)" d="M622 93V123"/>
+<path class="w" marker-start="url(#a)" marker-end="url(#a)" d="M378 454V483"/>
+<path class="w" marker-start="url(#a)" marker-end="url(#a)" d="M134 453V483"/>
+<path class="v" marker-start="url(#s)" marker-end="url(#s)" d="M378 93V123"/>
+<path class="v" marker-end="url(#s)" d="M866 124V93"/>
+<path class="v" marker-end="url(#s)" d="M866 484V453"/>
+<path class="v" marker-end="url(#s)" d="M622 484V453"/>
+
+<text class="d" x="500" y="293" text-anchor="middle">Closed loop: a player who gets an answer keeps reporting.</text>
+</svg>

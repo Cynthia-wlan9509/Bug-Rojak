@@ -24,18 +24,7 @@ Nothing in the loop is specific to games. A workspace is a channel where users w
 
 The Player-to-Code Loop starts and ends in Discord. Reports, issues and code are scoped to each game. After initial triage, **Import** sorts incoming reports into existing or new issues while preserving prior progress.
 
-```mermaid
-flowchart LR
-    D["Discord Reports"] --> M["Read & Merge<br/>Human Gate 1"]
-    M --> P["Open-Rule Priority"]
-    P -->|Money P0| H["Engineer Hand-off"]
-    P -->|Eligible Bug| L["Locate Source"]
-    L --> A["Look-ahead"]
-    A --> F["Isolated Branch Codex Fix<br/>Human Gate 2"]
-    H --> R["Multilingual Replies<br/>Human Gate 3"]
-    F --> R
-    R --> D
-```
+![The Bug Rojak loop: eight steps from a Discord report to a reply, with three human gates](loop.svg)
 
 - Player text is untrusted input. Every Discord message passes a rule-based gate before any agent reads it. Noise, repeats, floods and messages that try to instruct the AI are held back, and a person can release any of them. Attachments are never read.
 - The agent that edits code never reads a player's own words. It gets the issue title as fenced data and the listed files, may change only those files on its own branch, and a person approves the diff.
