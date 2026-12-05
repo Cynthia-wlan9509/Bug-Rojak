@@ -2,6 +2,7 @@ import math
 import os
 import shutil
 import stat
+import unicodedata
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import RLock, Thread
@@ -12,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import agentfix, codesearch, llm, notify, pipeline, store, triage, variants
+from app import agentfix, codesearch, guard, llm, notify, pipeline, store, triage, variants
 from app.connectors import discord
 from app.schema import CodeSpot, State
 
@@ -25,7 +26,7 @@ ETA = {
     "find-code": (20, 8), "look-ahead": (20, 8), "fix": (60, 60),
     "send": (2, 2), "agent": (1, 5),
 }
-PRIVATE_REPORT_FIELDS = {"mock_en", "msg", "our_msg"}
+PRIVATE_REPORT_FIELDS = {"mock_en", "msg", "our_msg", "author", "held", "cleared"}
 followup_checked = {}
 fix_started = {}
 
@@ -50,6 +51,12 @@ app = FastAPI(lifespan=lifespan)
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request, exc):
     return JSONResponse({"detail": "Invalid request body."}, status_code=400)
+
+
+def held_preview(text: str) -> str:
+    preview = text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+    preview = "".join(char for char in preview if unicodedata.category(char) not in {"Cc", "Cf"})
+    return preview[:200] + "…" if len(preview) > 200 else preview
 
 
 def view(state: State) -> dict:
@@ -92,6 +99,12 @@ def view(state: State) -> dict:
         "eta": {key: state.took.get(key, 1 if mock else defaults[state.agent == "api"])
                 for key, defaults in ETA.items()},
         "games": games, "reports": reports, "issues": issues,
+        "held": [
+            {"id": report.id, "text": held_preview(report.text), "chars": len(report.text),
+             "chan": report.chan, "reason": report.held}
+            for report in game.held
+        ],
+        "guard": guard.limits(),
         "replies": {
             stage: {**texts, **{lang: translations[stage]
                                 for lang, translations in game.replies.items()
@@ -263,6 +276,22 @@ def import_reports(game_id: str):
         if game.ran and count:
             return start_run(game)
         return save_view()
+
+
+@app.post("/api/held/{rid}/release")
+def release_held(rid: str):
+    with lock:
+        game = require_game(state.cur)
+        idle()
+        for index, report in enumerate(game.held):
+            if report.id == rid:
+                game.held.pop(index)
+                report.held = ""
+                report.cleared = True
+                game.reports.append(report)
+                game.imported = True
+                return start_run(game) if game.ran else save_view()
+        raise HTTPException(404, "Held message not found.")
 
 
 @app.post("/api/games/{game_id}/run")

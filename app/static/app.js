@@ -156,6 +156,8 @@
     return {loading,disabled:isBusy() && !loading};
   }
 
+  const heldNotice = n => L(`${n} message${plural(n)} held back before the agent.`,`${n} 条消息在进模型之前被拦下。`);
+
   async function importReports(force) {
     if (!G.discord) {
       Message.warning(L("Connect a channel first.","先接入一个渠道。"));
@@ -163,10 +165,13 @@
       return;
     }
     const before = S.reports.length;
+    const heldBefore = S.held?.length ?? 0;
     if (!await call(gamePath("import"), null, "import", force)) return;
     const n = S.reports.length-before;
+    const h = (S.held?.length ?? 0)-heldBefore;
     if (n) Message.success(L(`${n} new report${plural(n)} came in from Discord.`,`从 Discord 新收到 ${n} 条报告。`));
-    else Message.info(L("No new reports.","没有新报告。"));
+    else if (h<=0) Message.info(L("No new reports.","没有新报告。"));
+    if (h>0) Message.warning(heldNotice(h));
     if (!G.ran) go("inbox");
   }
 
@@ -324,8 +329,36 @@
     </div>`;
   }
 
+  function heldRows(held, force) {
+    const reasons = new Map([
+      ["instruction",[L("Instruction to the AI","像在指挥 AI"),"red"]],
+      ["flood",[L("Flooding","刷屏"),"orangered"]],
+      ["repeat",[L("Repeat","重复发送"),"gray"]],
+      ["noise",[L("Not a report","不像报告"),"gray"]],
+      ["surge",[L("Too many at once","一下子太多"),"orangered"]],
+      ["budget",[L("Low budget","额度不足"),"gold"]],
+    ]);
+    return held.map((report,index)=>{
+      const [label,color] = reasons.get(report.reason) || [report.reason,"gray"];
+      const path = `/held/${encodeURIComponent(report.id)}/release`;
+      const release = async ()=>{
+        if (await call(path,null,undefined,force)) Message.success(L("Released to the inbox.","已放行到收件箱。"));
+      };
+      return html`<div className="row" key=${`held-${index}-${report.id}`} style=${{alignItems:"center"}}>
+        <${Tag} color=${color} style=${{flex:"none"}}>${label}<//>
+        <span className="g" style=${{overflowWrap:"anywhere"}}>${report.text}</span>
+        <span className="sub" style=${{flex:"none"}}>${report.chan}</span>
+        <${Button} size="small" type="secondary" ...${actionState(path)} onClick=${release}>${L("Release","放行")}<//>
+      </div>`;
+    });
+  }
+
   function inbox(force) {
     const reports=G.ran ? [...issues().flatMap(i=>i.reports),...S.reports.filter(report=>!report.issue)] : S.reports;
+    const held = S.held || [];
+    const n = held.length;
+    const c = held.reduce((sum,report)=>sum+report.chars,0);
+    const m = S.reports.length;
     const inboxTabs=[["all",L("All","全部")],["discord","Discord"],["telegram","Telegram"],
       ["app","App Store"],["play","Play Store"],["beta",L("Beta group","内测群")]];
     return html`
@@ -336,7 +369,13 @@
         ${inboxTabs.map(([key,label],index)=>html`<${Tabs.TabPane} key=${key} disabled=${index>=2}
           title=${index<2 ? `${label} ${reports.length}` : [label+" ",html`<${Tag} key="later" size="small">${L("Later","以后")}<//>`]}/>`)}
       <//>
+      ${n>0 && html`<div style=${{marginTop:12}}>${Act("", html`<b>${heldNotice(n)}</b> ${L(`${c} characters it never had to read. A person can release any of them.`,`省下 ${c} 个字没让它读。每一条都可以由人放行。`)}`)}</div>`}
       <div className="pane grow" style=${{padding:"0 2px"}}>
+        ${n>0 && html`
+          <div className="grp">${L(`Held back · ${n}`,`已拦下 · ${n}`)}</div>
+          ${heldRows(held,force)}
+          ${m>0 && html`<div className="grp fin">${L(`Reports · ${m}`,`报告 · ${m}`)}</div>`}
+        `}
         ${reports.length ? reports.map(report=>html`
           <div className="row" key=${report.id} style=${{alignItems:"center"}}>
             ${Lg(report.lang)}<span className="g">${report.text}</span><span className="sub" style=${{flex:"none"}}>${report.chan}</span>
@@ -344,7 +383,7 @@
               current().sel=report.issue;current().filter="all";tab=0;go("issues");force();
             }}>${report.issue}<//>` : html`<${Tag} color="magenta">${L("Not sorted yet","还没整理")}<//>`}
             ${report.shot && thumb(true)}
-          </div>`) : html`<div style=${{padding:26}}>${empty(G.discord
+          </div>`) : !n && html`<div style=${{padding:26}}>${empty(G.discord
             ? L("Connected. No reports imported yet.","已接入，还没导入报告。")
             : L("No channel connected, so no reports yet.","还没接入渠道，所以没有报告。"))}</div>`}
       </div>`;
@@ -792,9 +831,20 @@
         html`<${Button} onClick=${()=>Message.info(L("Adding a game is not available yet.","暂不支持添加游戏。"))}>${L("Add","添加")}<//>`));
     } else if (page==="channels") {
       description=L("Where reports come in, and where replies go back.","报告从哪里来，回复发回哪里。");
+      const guard = S.guard;
+      const min = Math.floor(guard?.window / 60);
       lines=[
         Line("Discord",G.discord ? `Bug Rojak Bot · ${G.chan}` : L("Add the bot to your server and pick the bug channels.","把机器人加进你的服务器，选好 bug 频道。"),
           G.discord ? OK() : connect("channel",L("Discord connected.","Discord 已接入。"))),
+        ...(guard ? [
+          Line(L("Screen messages before the agent","消息先筛再进模型"),
+            L("Noise, repeats, floods and instructions aimed at the AI are held back by rules. No tokens spent.","不像报告的、重复的、刷屏的、想指挥 AI 的，先用规则扣下，不花额度。"),
+            guard.on ? OK(L("On","已开")) : html`<${Tag}>${L("Off","已关")}<//>`),
+          Line(L("Limit per person","每人限量"),
+            L(`${guard.per_author} messages every ${min} minutes. The rest waits for a person.`,`每 ${min} 分钟 ${guard.per_author} 条，多的等人来看。`)),
+          Line(L("Longest message the agent reads","模型最多读多长"),
+            L(`${guard.max_chars} characters. Anything longer is cut.`,`${guard.max_chars} 个字符，超过的截掉。`)),
+        ] : []),
         Line("Telegram",L("Group chats","群聊"),null,true),
         Line("App Store / Play Store",L("Store reviews","商店评论"),null,true),
         Line(L("Beta tester group","内测群"),L("Chat export","聊天记录导出"),null,true),
