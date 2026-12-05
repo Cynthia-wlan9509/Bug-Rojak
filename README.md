@@ -41,7 +41,7 @@ On the Repository page, paste a local folder path or a public GitHub URL to conn
 - Four teammates developed in parallel with separate Codex chats and shared specs.
 - We used Codex to review PRs before merging them.
 - The product uses Codex to locate source and produce a reviewable branch fix.
-- 32 pull requests were merged on site, with 119 automated tests passing.
+- 33 pull requests were merged on site, with 119 automated tests passing.
 
 ## Where This Goes
 

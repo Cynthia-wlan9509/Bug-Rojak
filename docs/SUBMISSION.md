@@ -66,7 +66,7 @@ Bug Rojak works alongside existing ticketing systems. The demo uses Discord and 
 | Code search on a 22-file, 275,000-character open-source library | 7 of 8 issue descriptions located in the right file |
 | Feature map on an outside repository | A public GitHub library (35 files) connected and mapped in under 2 seconds, with no model calls |
 | Declarations read by the feature map | JavaScript, TypeScript, Python, C#, Go, Rust and Lua, checked with one sample each |
-| Pull requests merged on site | 32 |
+| Pull requests merged on site | 33 |
 | Automated tests | 119 passing |
 
 The 55 reports are public GitHub issues of the open-source game Cataclysm: Dark Days Ahead, in English, Thai, Malay and Chinese (some translated for the test), with contributors anonymized. The expected groups follow the duplicate marks made by its maintainers. The test data is not part of this repository. Model results were measured once with the model used in the demo.
