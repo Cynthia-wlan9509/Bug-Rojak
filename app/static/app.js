@@ -19,6 +19,8 @@
   const Lg = l => l && html`<${Tag} bordered style=${{flex:"none"}}>${l}<//>`;
   const Rt = i => html`<${Tag} color=${person(i) ? "arcoblue" : "purple"}>${person(i) ? L("→ Person","→ 交给人") : "→ Codex"}<//>`;
   const Act = (cls, text, buttons) => html`<div className=${"act "+cls}><div className="g">${text}</div>${buttons}</div>`;
+  const Code = (lines, cls="") => html`<div className=${"codeb "+cls}>${lines.map(({n,t,k},index)=>
+    html`<div key=${index} className=${k || ""}><span>${n}</span><span>${t}</span></div>`)}</div>`;
   const done = () => html`<span className="done">${Ic("IconCheck")}</span>`;
   const OK = (text=L("Connected","已连接")) => html`<${Badge} status="success" text=${text}/>`;
   const stage = name => name === "Live" ? L("Live","已上线") : L("Beta","内测");
@@ -46,6 +48,10 @@
   const go = key => { location.hash = key; };
   const gamePath = (action, id=G.id) => `/games/${id}/${action}`;
   const issuePath = (issue, action) => `/issues/${issue.id}/${action}`;
+  const replyStage = i => i.state===5 ? 3 : i.state>=2 && i.code.origin ? 2 : 1;
+  const replyIssues = () => issues().filter(i=>i.state>=1 && i.reports.length);
+  const replyDrafts = i => i.reports.filter((_,player)=>!i.sent[`${player}-${replyStage(i)}`]).length;
+  const newFeedback = i => i.followup && !i.followup.handled;
 
   function readHash() {
     const [name, query] = location.hash.slice(1).split("?");
@@ -262,11 +268,8 @@
   function menu(collapsed) {
     const inboxCount=S.reports.filter(report=>!report.issue).length;
     const openCount=issues().filter(issue=>issue.state<5).length;
-    const replying=issues().filter(issue=>issue.state>=1 && issue.reports.length);
-    const replyCount=replying.filter(issue=>{
-      const step=issue.state===5 ? 3 : issue.state>=2 && issue.code.origin ? 2 : 1;
-      return (issue.followup && !issue.followup.handled) || issue.reports.some((_, player)=>!issue.sent[`${player}-${step}`]);
-    }).length;
+    const replying=replyIssues();
+    const replyCount=replying.filter(issue=>newFeedback(issue) || replyDrafts(issue)).length;
     const counts={inbox:[inboxCount,S.reports.length],issues:[openCount,issues().length],replies:[replyCount,replying.length]};
     return html`<${Menu} collapse=${collapsed} selectedKeys=${[page]} onClickMenuItem=${go}>
       ${[L("Workspace","工作台"),L("Setup","设置")].map((group,index)=>html`
@@ -427,6 +430,89 @@
       <div style=${{display:"flex",flexWrap:"wrap",gap:10,alignItems:"center"}}>${Rt(i)}<span>${i.routeWhy}</span></div>`;
   }
 
+  function originBlock(origin, note, title) {
+    const {file,line,lines}=origin;
+    return html`<div className="origin">
+      ${title && html`<div className="sec">${title}</div>`}
+      <div className="loc"><code>${file}:${line}</code>${note && html`<span className="sub">${note}</span>`}</div>
+      ${Code(lines)}
+    </div>`;
+  }
+
+  function codeView(i, force) {
+    if (!i.code.origin) return i.state>=4
+      ? empty(L("No repository connected, so no code was searched.","没接入代码仓库，没有找代码。"))
+      : NotYet();
+    let action;
+    if (i.state===2) {
+      if (person(i)) {
+        const path=issuePath(i,"handoff");
+        action=Act("you",html`<b>${L("Money is involved.","涉及钱。")}</b> ${L("This goes to an engineer, not to Codex. A hand-off note is ready.","交给工程师，不交给 Codex。交接单已经写好。")}`,
+          html`<${Button} type="primary" ...${actionState(path)} onClick=${()=>call(path,null,null,force)}>${L("Hand off to an engineer","交给工程师")}<//>`);
+      } else {
+        const path=issuePath(i,"look-ahead");
+        const choose=async yes=>{
+          const previous=new Set(S.issues.map(issue=>issue.id));
+          if (!await call(path,{yes},yes ? "look-ahead" : null,force) || !yes) return;
+          for (const {id} of S.issues) {
+            if (!previous.has(id)) Message.info(L(`Look-ahead found a bug no player has reported: ${id}.`,`举一反三找到一个还没人报的 bug：${id}。`));
+          }
+        };
+        const button=(yes,type,label)=>html`<${Button} type=${type} ...${actionState(path,{yes})} onClick=${()=>choose(yes)}>${label}<//>`;
+        const text=i.rec ? L("Codex recommends a look-ahead.","Codex 建议举一反三。")
+          : L("Codex does not recommend a look-ahead here.","Codex 不建议在这里举一反三。");
+        const skip=i.rec ? L("Skip, fix this line only","跳过，只修这一处") : L("Fix this line only","只修这一处");
+        const look=i.rec ? L("Look ahead","举一反三") : L("Look ahead anyway","还是举一反三");
+        action=Act("ai",html`<b>${Ic("IconRobot")} ${text}</b> ${i.pattern}`,html`<${Space} wrap>
+          ${i.rec ? [button(false,undefined,skip),button(true,"primary",look)] : [button(true,undefined,look),button(false,"primary",skip)]}
+        <//>`);
+      }
+    }
+    const n=i.reports.length;
+    const note=n ? L(`${reportCount(n)} point here`,`${n} 条报告指向这里`) : L("No player report yet","还没有玩家报告");
+    return html`${action}${originBlock(i.code.origin,note,L("Where it breaks","哪里出的错"))}`;
+  }
+
+  function lookAheadView(i, force) {
+    if (person(i)) return empty(L("Not used: this issue went to an engineer.","没用到：这个问题交给工程师了。"));
+    if (i.state<3 || !i.code.origin) return NotYet();
+    const found=i.ahead==="done" ? i.code.variants : [];
+    const fixed=v=>S.issues.some(issue=>issue.id===v.issue && issue.state===5);
+    const places=1+found.filter(v=>v.on && !fixed(v)).length;
+    const path=issuePath(i,"fix");
+    const run=i.state===3 && html`<${Button} type="primary" ...${actionState(path)}
+      loading=${Boolean(i.working || busy?.path===path)} onClick=${()=>call(path,null,null,force)}>
+      ${i.working ? L(`Codex working… ${i.working}s`,`Codex 正在修… ${i.working} 秒`)
+        : L(`Run Codex fix · ${places} place${plural(places)}`,`让 Codex 修 · ${places} 处`)}
+    <//>`;
+    if (!found.length) {
+      const text=i.ahead==="skipped" ? L("You skipped the look-ahead. Codex will fix this one line.","你跳过了举一反三，Codex 只修这一处。")
+        : i.found ? L(`This line was found by the look-ahead from ${i.found}.`,`这一处是从 ${i.found} 举一反三找到的。`)
+        : L("The look-ahead found no other place with this pattern.","举一反三没有找到别处有同样的写法。");
+      return html`${Act("",text,run)}${originBlock(i.code.origin)}`;
+    }
+    const n=found.length, variantPath=issuePath(i,"variant");
+    const text=html`<b>${L(`The same mistake in ${n} more place${plural(n)}.`,`另外 ${n} 处有同样的错。`)}</b> ${L("Tick the ones to fix together.","勾选要一起修的。")}`;
+    return html`
+      ${Act(i.state===3 ? "ai" : "",text,run)}
+      <div className="sub" style=${{marginBottom:12}}>${L("Borrowed from security teams: once one bug is confirmed, hunt for its variants before the next player finds them.","从安全团队借来的做法：确认一个 bug 之后，抢在下一个玩家之前把它的同类找出来。")}</div>
+      ${originBlock(i.code.origin,L("the confirmed bug","已确认的 bug"))}
+      <div className="tree">${found.map(v=>{
+        const finished=fixed(v);
+        const label=finished ? L(`Already fixed · ${v.issue}`,`已经修好 · ${v.issue}`)
+          : v.known ? L(`Already reported · ${v.known} player · ${v.issue}`,`已有 ${v.known} 个玩家报过 · ${v.issue}`)
+          : L(`Not reported yet · found before any player · ${v.issue}`,`还没人报 · 抢在玩家前面找到 · ${v.issue}`);
+        return html`<div className="vr" key=${v.file}>
+          <div className="loc">
+            <${Checkbox} checked=${v.on && !finished} disabled=${i.state!==3 || finished || isBusy()}
+              aria-label=${v.file} onChange=${on=>call(variantPath,{file:v.file,on},null,force)}/>
+            <code>${v.file}:${v.line}</code>
+            <${Tag} color=${finished ? "green" : v.known ? undefined : "purple"} style=${!finished && !v.known ? {fontWeight:600} : undefined}>${label}<//>
+          </div>${Code(v.lines,"var")}
+        </div>`;
+      })}</div>`;
+  }
+
   function issuesPage(force) {
     const all=issues(), title=heading(L("Issues","问题"));
     if (!all.length) {
@@ -475,7 +561,152 @@
               status=${index<i.state ? "finish" : index===i.state ? "process" : "wait"}
               style=${index===step ? {fontWeight:650} : undefined}/>`)}
           <//></div></div>
-        </div><div className="body">${step===0 ? reportsView(i,force) : step===1 ? priorityView(i,force) : NotYet()}</div></div>
+        </div><div className="body">${[reportsView,priorityView,codeView,lookAheadView,NotYet][step](i,force)}</div></div>
+      </div>`;
+  }
+
+  const stageNames = () => [L("Received","已收到"),L("Cause found","找到原因"),L("Fixed","已修好")];
+  const playerLabel = n => L(`Player ${n}`,`玩家 ${n}`);
+  const playerNeedsReply = (i,player) => !i.sent[`${player}-${replyStage(i)}`]
+    || (newFeedback(i) && i.followup.who===player);
+
+  function feedbackBubble(i, player, force) {
+    const feedback=i.followup;
+    const path=issuePath(i,"followup");
+    const button=(action,type,text)=>html`<${Button} size="small" type=${type}
+      ...${actionState(path,{action})} onClick=${()=>call(path,{action},null,force)}>${text}<//>`;
+    const label=feedback.handled==="Added to this issue" ? L("Added to this issue","已加进这个问题")
+      : feedback.handled==="Made a new report" ? L("Made a new report","已另建报告") : L("New feedback","新反馈");
+    return html`<div className=${feedback.handled ? "msg" : "msg new"}>
+      <div className="hd"><span className="g">${playerLabel(player+1)} · ${L("answered us","回了我们")}</span>
+        <${Tag} color=${feedback.handled ? "green" : "magenta"}>${label}<//>
+      </div>
+      <div>${feedback.text}</div><div className="sub">${feedback.en}</div>
+      ${!feedback.handled && html`<${Space} wrap style=${{marginTop:8}}>
+        ${button("add","primary",L("Add to this issue","加进这个问题"))}
+        ${button("new",undefined,L("It is a new report","这是新的报告"))}
+      <//>`}
+    </div>`;
+  }
+
+  function repliesPage(force) {
+    const all=replyIssues();
+    const title=heading(L("Replies","回复"));
+    const description=intro(L("A player hears from us three times: we got it, we found the cause, it is fixed. Each time in their own language, and they can answer back.",
+      "玩家会收到我们三次消息：收到了、找到原因了、修好了。每次都用他自己的语言，他也可以回话。"));
+    if (!all.length) return html`${title}${description}<div className="pane" style=${{marginTop:14,padding:30}}>
+      ${empty(L("Nothing to answer yet. Replies start when you confirm a merge in Issues.","还没有要回的。在“问题”里确认归并之后才开始回复。"))}
+    </div>`;
+    const i=all.find(issue=>issue.id===current().rsel) || all[0];
+    const player=i.reports[rplayer] ? Number(rplayer) : 0;
+    const report=i.reports[player], stage=replyStage(i), names=stageNames();
+    const draftCount=replyDrafts(i), hasDraft=!i.sent[`${player}-${stage}`];
+    const toSend=all.filter(issue=>newFeedback(issue) || replyDrafts(issue));
+    const allSent=all.filter(issue=>!newFeedback(issue) && !replyDrafts(issue));
+    const replyPath=issuePath(i,"reply"), allPath=issuePath(i,"reply-all");
+    const inputId=`draft-${S.cur}-${i.id}-${player}-${stage}`;
+    const template=step=>S.replies[`S${step}`][report.lang] || S.replies[`S${step}`].EN;
+    const textAt=step=>i.text[`${player}-${step}`] ?? template(step);
+    const sendBody={player,stage,send:true};
+    const sentMessage=()=>Message.success(L("Sent, each in the player's own language.","已发出，每条用玩家自己的语言。"));
+    const saveDraft=text=>call(replyPath,{player,stage,text},null,force);
+    const send=async allPlayers=>{
+      const text=document.getElementById(inputId)?.value;
+      const changed=text!==undefined && text!==textAt(stage);
+      if (allPlayers) {
+        if (changed && !await saveDraft(text)) return;
+        if (await call(allPath,null,"send",force)) sentMessage();
+      } else if (await call(replyPath,changed ? {...sendBody,text} : sendBody,"send",force)) {
+        sentMessage();
+      }
+    };
+    const group=(list, finished)=>list.length>0 && html`
+      <div className=${finished ? "grp fin" : "grp"}>
+        ${finished ? L("All sent","都发了") : L("To send","待发")} · ${list.length}
+      </div>
+      ${list.map(issue=>{
+        const n=issue.reports.length, step=replyStage(issue), count=replyDrafts(issue);
+        const select=()=>{
+          current().rsel=issue.id;
+          rplayer=String(Math.max(0,issue.reports.findIndex((_, index)=>playerNeedsReply(issue,index))));
+          force();
+        };
+        return html`<div className=${"it"+(finished ? " fin" : "")+(issue.id===i.id ? " on" : "")} key=${issue.id}
+          role="button" tabIndex=${0} onClick=${select}
+          onKeyDown=${event=>{if (["Enter"," "].includes(event.key)) {event.preventDefault();select();}}}>
+          <div className="t">${finished && done()}${Pri(issue.pri)}${issue.title}</div>
+          <div className="m">${L(`${n} player${plural(n)} · step ${step} of 3: `,`${n} 个玩家 · 第 ${step} 步，共 3 步：`)+names[step-1]}</div>
+          ${!finished && html`<div className="m">
+            ${newFeedback(issue) && html`<${Tag} color="magenta">${L("1 new feedback","1 条新反馈")}<//>`}
+            ${count>0 && html`<${Tag} color="magenta">${L(`${count} draft${plural(count)} to send`,`${count} 条草稿待发`)}<//>`}
+          </div>`}
+        </div>`;
+      })}`;
+
+    const phases=[1,2,3];
+    const wasSent=step=>i.sent[`${player}-${step}`];
+    const skipped=step=>step<stage && !wasSent(step);
+    const bubble=step=>{
+      if (skipped(step)) return null;
+      const future=step>stage;
+      const sent=wasSent(step);
+      const sending=busy?.path===replyPath && busy.body.player===player && busy.body.stage===step && busy.body.send;
+      return html`<div key=${step} className="msg us" style=${{opacity:future ? .5 : undefined}}>
+        <div className="hd"><span className="g">${step}. ${names[step-1]}</span>
+          ${future ? L("Not yet","还没到") : html`<${Tag} color=${sent ? "green" : "magenta"}>${sent ? L("Sent","已发") : L("Draft","草稿")}<//>`}
+        </div>
+        ${!future && html`<${React.Fragment}>
+          ${sent ? html`<div>${textAt(step)}</div>` : html`<${Input.TextArea}
+            key=${inputId} id=${inputId} autoSize style=${{fontSize:15}} defaultValue=${textAt(step)} disabled=${isBusy()}
+            aria-label=${L("Draft","草稿")} onBlur=${event=>{
+              const text=event.target.value;
+              if (!isBusy() && text!==textAt(step)) saveDraft(text);
+            }}/>`}
+          <div className="sub" style=${{marginTop:sent ? 4 : undefined}}>${L("In English: ","英文意思：")}${S.replies[`S${step}`].EN}</div>
+          ${!sent && html`<div style=${{textAlign:"right",marginTop:8}}>
+            <${Button} size="small" type="primary" loading=${Boolean(sending)} disabled=${isBusy() && !sending}
+              onMouseDown=${event=>event.preventDefault()} onClick=${()=>send(false)}>${L("Send","发送")}<//>
+          </div>`}
+        <//>`}
+      </div>`;
+    };
+    return html`${title}${description}
+      <div className="split" style=${{marginTop:14,...(listW ? {"--lw":`${listW}px`} : {})}}>
+        <div className="pane">${group(toSend,false)}${group(allSent,true)}</div>
+        ${grip(false,force)}
+        <div className="pane">
+          <div className="dt">
+            <h2>${Pri(i.pri)}${i.title}</h2>
+            <div style=${{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"12px 16px",margin:"14px 0 4px"}}>
+              <div className="steps" style=${{flex:"1 1 420px"}}><div style=${{minWidth:400,maxWidth:520}}>
+                <${Steps} size="small" current=${draftCount ? stage : stage+1}>
+                  ${names.map((name,index)=>html`<${Steps.Step} key=${index} title=${name}/>`)}
+                <//>
+              </div></div>
+              ${draftCount>0 && html`<${Button} type="primary" ...${actionState(allPath)}
+                onMouseDown=${event=>event.preventDefault()} onClick=${()=>send(true)}>
+                ${L(`Send all ${draftCount} draft${plural(draftCount)}`,`把 ${draftCount} 条草稿全部发出`)}
+              <//>`}
+            </div>
+            <${Tabs} activeTab=${String(player)} onChange=${value=>{rplayer=value;force();}}>
+              ${i.reports.map((r,index)=>{
+                const label=`${r.lang} · ${playerLabel(index+1)}`;
+                const dot=playerNeedsReply(i,index) && html`<${Badge} key="dot" dot count=${1} dotStyle=${{background:"rgb(var(--magenta-6))"}}/>`;
+                return html`<${Tabs.TabPane} key=${String(index)} title=${[label,dot]}/>`;
+              })}
+            <//>
+          </div>
+          <div className="body" style=${{paddingTop:4}}>
+            <div className="msg">
+              <div className="hd"><span className="g">${playerLabel(player+1)} · Discord ${report.chan}</span>${Lg(report.lang)}</div>
+              <div>${report.text}</div><div className="sub">${report.en}</div>
+            </div>
+            ${phases.some(skipped) && html`<div className="sub skip">${L("Earlier steps were skipped: a later message replaced them.","更早的几步跳过了：已被后面的消息取代。")}</div>`}
+            ${bubble(1)}
+            ${i.followup?.who===player && wasSent(1) && feedbackBubble(i,player,force)}
+            ${bubble(2)}${bubble(3)}
+          </div>
+        </div>
       </div>`;
   }
 
@@ -587,7 +818,7 @@
     const collapsed=window.innerWidth<1180;
     const fill=["issues","replies","summary"].includes(page) || (page==="inbox" && G.ran);
     const content=page==="inbox" ? inbox(force) : page==="issues" ? issuesPage(force)
-      : ["replies","summary"].includes(page) ? [heading(L(...pages[page])),NotYet()] : setup(force);
+      : page==="replies" ? repliesPage(force) : page==="summary" ? [heading(L(...pages[page])),NotYet()] : setup(force);
     return html`<${Layout} className="shell" hasSider>
       <${Layout.Sider} className="sider" width=${sideW || 224} collapsed=${collapsed} collapsedWidth=${60}>
         <div className=${collapsed ? "brand collapsed" : "brand"}><span className="mark"><i/><i/><i/><i/></span>${!collapsed && "Bug Rojak"}</div>

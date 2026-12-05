@@ -12,7 +12,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import llm, notify, pipeline, store
+from app import codesearch, llm, notify, pipeline, store, triage, variants
+from app.connectors import discord
 from app.schema import State
 
 
@@ -24,33 +25,15 @@ ETA = {
     "find-code": (20, 8), "look-ahead": (20, 8), "fix": (60, 60),
     "send": (2, 2), "agent": (1, 5),
 }
-REPLIES = {
-    "S1": {
-        "TH": "ได้รับรายงานของคุณแล้วค่ะ ทีมงานกำลังตรวจสอบ",
-        "MS": "Kami telah menerima laporan anda. Pasukan kami sedang menyemak.",
-        "ZH": "已收到你的反馈，我们正在排查。",
-        "EN": "We got your report. The team is looking into it.",
-    },
-    "S2": {
-        "TH": "เราพบสาเหตุของปัญหาแล้วค่ะ กำลังแก้ไขอยู่",
-        "MS": "Kami telah menemui punca masalah ini dan sedang membaikinya.",
-        "ZH": "已经找到原因，正在修复。",
-        "EN": "We found the cause. A fix is on the way.",
-    },
-    "S3": {
-        "TH": "ขอบคุณที่แจ้งปัญหานะคะ เราแก้ไขแล้วในเวอร์ชัน 1.4.2",
-        "MS": "Terima kasih kerana melaporkan. Masalah ini telah dibaiki dalam versi 1.4.2.",
-        "ZH": "谢谢你的反馈，这个问题已在 1.4.2 版本修复。",
-        "EN": "Thanks for the report. This is fixed in version 1.4.2.",
-    },
-}
 PRIVATE_REPORT_FIELDS = {"mock_en", "msg", "our_msg"}
+followup_checked = {}
 
 
 @asynccontextmanager
 async def lifespan(app):
     global state
     state = store.load()
+    followup_checked.clear()
     llm.set_agent(state.agent, state.api_key, state.api_model)
     for game in state.games.values():
         game.running = 0
@@ -106,7 +89,7 @@ def view(state: State) -> dict:
             stage: {**texts, **{lang: translations[stage]
                                 for lang, translations in game.replies.items()
                                 if lang not in texts and stage in translations}}
-            for stage, texts in REPLIES.items()
+            for stage, texts in notify.REPLIES.items()
         },
         "accuracy": state.accuracy,
     }
@@ -138,6 +121,22 @@ def record(key, started):
 @app.get("/api/state")
 def get_state():
     with lock:
+        game = state.games[state.cur]
+        now = monotonic()
+        if game.discord and now - followup_checked.get(game.id, -math.inf) > 5:
+            followup_checked[game.id] = now
+            previous = [(issue, issue.followup) for issue in game.issues]
+            try:
+                messages = discord.fetch_followups(game.chan, game.last_seen)
+                for message in messages:
+                    notify.take_followup(game, message)
+            except Exception as exc:
+                for issue, followup in previous:
+                    issue.followup = followup
+                bad(f"Could not check for feedback : {exc}")
+            if messages:
+                game.last_seen = messages[-1]["id"]
+                return save_view()
         return view(state)
 
 
@@ -291,6 +290,7 @@ def reset():
         for field in State.model_fields:
             setattr(state, field, getattr(fresh, field))
         llm.set_agent(None)
+        followup_checked.clear()
         return view(state)
 
 
@@ -326,6 +326,148 @@ def handoff(issue_id: str):
         if issue.route == "codex":
             issue.manual = True
         issue.state = 4
+        return save_view()
+
+
+@app.post("/api/issues/{issue_id}/find-code")
+def find_code(issue_id: str):
+    with lock:
+        game, issue = require_issue(issue_id)
+        if not game.code:
+            bad("Connect a repository first.")
+        if issue.state != 1:
+            bad("Confirm the merge before finding code.")
+        started = monotonic()
+        draft = issue.model_copy(deep=True)
+        repo = ROOT / game.repo
+        try:
+            origin = codesearch.find_origin(draft, repo)
+            if origin is not None:
+                draft.code.origin = origin
+                recommended, pattern = variants.recommend(draft, repo)
+        except Exception as exc:
+            bad(f"Could not search the repository : {exc}")
+        if origin is None:
+            bad("Could not find the line behind this bug.")
+        issue.code.origin = origin
+        issue.code.variants = []
+        issue.rec, issue.pattern, issue.state = recommended, pattern, 2
+        record("find-code", started)
+        return save_view()
+
+
+@app.post("/api/issues/{issue_id}/look-ahead")
+def look_ahead(issue_id: str, body: dict):
+    with lock:
+        game, issue = require_issue(issue_id)
+        if not game.code:
+            bad("Connect a repository first.")
+        if issue.route == "person" or issue.manual:
+            bad("This issue needs an engineer.")
+        if issue.state != 2:
+            bad("Find the code before looking ahead.")
+        yes = body.get("yes")
+        if not isinstance(yes, bool):
+            bad("Specify whether to look ahead.")
+        started = monotonic()
+        if yes:
+            repo = ROOT / game.repo
+            draft = issue.model_copy(deep=True)
+            prefix = "I" if game.id == "sky" else "F"
+            next_id = max((int(item.id.split("-")[-1]) for item in game.issues), default=0) + 1
+            discovered = []
+            try:
+                found = variants.look_ahead(draft, repo, game.issues)
+                draft.code.variants = found
+                for variant in found:
+                    if not variant.issue:
+                        item = variants.new_issue(draft, variant, repo)
+                        item.id = f"{prefix}-{next_id}"
+                        triage.grade([item], game.stage, origin=draft)
+                        variant.issue = item.id
+                        discovered.append(item)
+                        next_id += 1
+            except Exception as exc:
+                bad(f"Could not look ahead : {exc}")
+            issue.code.variants = found
+            game.issues.extend(discovered)
+        issue.ahead = "done" if yes else "skipped"
+        issue.state = 3
+        record("look-ahead", started)
+        return save_view()
+
+
+@app.post("/api/issues/{issue_id}/variant")
+def toggle_variant(issue_id: str, body: dict):
+    with lock:
+        _, issue = require_issue(issue_id)
+        if issue.state != 3:
+            bad("This issue is not ready to select variants.")
+        file, on = body.get("file"), body.get("on")
+        if not isinstance(file, str) or not isinstance(on, bool):
+            bad("Supply a variant file and selection.")
+        for variant in issue.code.variants:
+            if variant.file == file:
+                variant.on = on
+                return save_view()
+        bad("Variant not found.")
+
+
+@app.post("/api/issues/{issue_id}/reply")
+def reply(issue_id: str, body: dict):
+    with lock:
+        game, issue = require_issue(issue_id)
+        player, stage = body.get("player"), body.get("stage")
+        if type(player) is not int or not 0 <= player < len(issue.reports):
+            bad("Player not found.")
+        if type(stage) is not int or stage not in (1, 2, 3) or stage != notify.stage_of(issue):
+            bad("This reply stage is not available.")
+        key = f"{player}-{stage}"
+        if issue.sent.get(key):
+            bad("This reply has already been sent.")
+        if ("text" in body and not isinstance(body["text"], str)) or not isinstance(body.get("send", False), bool):
+            bad("Invalid reply text or send flag.")
+        started = monotonic()
+        previous = issue.text.copy()
+        if "text" in body:
+            issue.text[key] = body["text"]
+        if body.get("send"):
+            try:
+                notify.send(game, issue, player, stage)
+            except Exception as exc:
+                issue.text = previous
+                bad(f"Could not send the reply : {exc}")
+        record("send", started)
+        return save_view()
+
+
+@app.post("/api/issues/{issue_id}/reply-all")
+def reply_all(issue_id: str):
+    with lock:
+        game, issue = require_issue(issue_id)
+        started = monotonic()
+        before = issue.sent.copy()
+        try:
+            notify.send_all(game, issue)
+        except Exception as exc:
+            # ponytail: Discord cannot roll back a batch. Keep sent receipts so retries skip them.
+            if issue.sent != before:
+                store.save(state)
+            bad(f"Could not send all replies : {exc}")
+        record("send", started)
+        return save_view()
+
+
+@app.post("/api/issues/{issue_id}/followup")
+def handle_followup(issue_id: str, body: dict):
+    with lock:
+        _, issue = require_issue(issue_id)
+        action = body.get("action")
+        if action not in ("add", "new"):
+            bad("Choose how to handle this feedback.")
+        if not issue.followup or issue.followup.handled:
+            bad("There is no unhandled feedback for this issue.")
+        issue.followup.handled = "Added to this issue" if action == "add" else "Made a new report"
         return save_view()
 
 

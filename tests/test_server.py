@@ -6,8 +6,9 @@ from time import monotonic, sleep
 import pytest
 from fastapi.testclient import TestClient
 
-from app import llm, pipeline, server, store
-from app.schema import Issue, Report
+from app import codesearch, llm, pipeline, server, store, variants
+from app.connectors import discord
+from app.schema import Code, CodeSpot, Issue, Report
 
 
 @pytest.fixture
@@ -175,3 +176,153 @@ def test_round_one_javascript_is_utf8(client):
     assert "收件箱" in source and "→ Person" in source
     assert "? Person" not in source
     assert not re.search(r"""(?<!\s)\?\?(?=["'\s])|\?\?(?=["'])""", source)
+
+
+def test_import_a_second_time_and_sort_new_discord_report(client, monkeypatch):
+    incoming = []
+    monkeypatch.setattr(discord, "fetch_new", lambda chan: list(incoming))
+    client.post("/api/games/sky/channel")
+    client.post("/api/agent", json={"agent": "desktop"})
+    first = client.post("/api/games/sky/import").json()
+    assert len(first["reports"]) == 16
+    assert client.post("/api/games/sky/import").json()["reports"] == first["reports"]
+    assert client.post("/api/games/sky/run").json()["running"] == 1
+    grouped = wait_for_run(client).json()
+    assert len(grouped["issues"]) == 5, grouped.get("error")
+    issue = next(i for i in grouped["issues"] if any(r["id"] == "R06" for r in i["reports"]))
+    client.post(f'/api/issues/{issue["id"]}/merge')
+    before = {i["id"]: i["state"] for i in client.get("/api/state").json()["issues"]}
+    incoming.append(Report(id="D1234", lang="", text="Black screen right after the logo again",
+                           chan="#sky-island-bugs", msg="1234"))
+    assert client.post("/api/games/sky/import").json()["running"] == 1
+    updated = wait_for_run(client).json()
+    new_report = next(r for r in updated["reports"] if r["id"] == "D1234")
+    assert new_report["issue"] == issue["id"]
+    assert {i["id"]: i["state"] for i in updated["issues"]} == before
+    assert len(client.post("/api/games/sky/import").json()["reports"]) == 17
+
+
+def test_find_and_look_ahead_guards_and_rollback(client, monkeypatch):
+    game = server.state.games["sky"]
+    issue = Issue(id="I-1", title="Black screen after logo", state=0, route="codex")
+    game.issues = [issue]
+    find, look, variant = (f"/api/issues/I-1/{action}" for action in ("find-code", "look-ahead", "variant"))
+
+    def denied(path, body=None):
+        before = client.get("/api/state").json()
+        response = client.post(path, json=body)
+        assert response.status_code == 400
+        assert client.get("/api/state").json() == before
+        return response.json()["detail"]
+
+    denied(find)
+    denied(look, {"yes": True})
+    game.code = True
+    denied(find)
+    denied(look, {"yes": True})
+    denied(variant, {"file": "battle.js", "on": False})
+    issue.state = 2
+    issue.route = "person"
+    denied(look, {"yes": True})
+    issue.route, issue.manual = "codex", True
+    denied(look, {"yes": False})
+    issue.state, issue.manual = 1, None
+    monkeypatch.setattr(codesearch, "find_origin", lambda i, repo: None)
+    assert denied(find) == "Could not find the line behind this bug."
+    monkeypatch.setattr(codesearch, "find_origin", lambda i, repo: CodeSpot(file="startup.js", line=1, lines=[]))
+
+    def failing_recommendation(i, repo):
+        assert i.code.origin.file == "startup.js"
+        raise RuntimeError("Search failed.")
+
+    monkeypatch.setattr(variants, "recommend", failing_recommendation)
+    assert denied(find) == "Could not search the repository : Search failed."
+    assert issue.code.origin is None
+
+
+def test_find_look_ahead_and_select_variant(client):
+    game = server.state.games["sky"]
+    game.code = True
+    issue = Issue(id="I-1", title="Black screen after logo", state=1, route="codex", reports=[
+        Report(id="R01", text="Black screen after the logo", lang="EN", chan=game.chan),
+    ])
+    battle = Issue(id="I-5", title="Black screen when starting a battle match", route="codex", reports=[
+        Report(id="R02", text="Black screen during a battle", lang="EN", chan=game.chan),
+    ])
+    game.issues = [issue, battle]
+    found = client.post("/api/issues/I-1/find-code")
+    assert found.status_code == 200, found.text
+    assert issue.state == 2 and issue.code.origin.file == "startup.js" and issue.rec
+    looked = client.post("/api/issues/I-1/look-ahead", json={"yes": True})
+    assert looked.status_code == 200, looked.text
+    assert issue.state == 3 and issue.ahead == "done"
+    assert [(v.file, v.issue) for v in issue.code.variants] == [("battle.js", "I-5"), ("guild.js", "I-6")]
+    assert game.issues[-1].found == "I-1"
+    assert client.post("/api/issues/I-1/variant", json={"file": "battle.js", "on": False}).status_code == 200
+    assert [v.on for v in issue.code.variants] == [False, True]
+
+
+def test_reply_and_throttled_feedback(client, monkeypatch):
+    game = server.state.games["sky"]
+    game.discord = True
+    report = Report(id="R01", lang="JA", text="Black screen", chan=game.chan, msg="original")
+    game.reports = [report.model_copy()]
+    game.replies["JA"] = {"S1": "受け取りました。"}
+    issue = Issue(id="I-1", title="Black screen", state=1, reports=[report], code=Code())
+    game.issues = [issue]
+    sent = []
+    replies = []
+
+    def send(chan, report, text):
+        sent.append(text)
+        return "sent"
+
+    def fetch(chan, since):
+        replies.append((chan, since))
+        return [{"id": "feedback", "ref": "sent", "text": "Still happening."}]
+
+    monkeypatch.setattr(discord, "send_reply", send)
+    monkeypatch.setattr(discord, "fetch_followups", fetch)
+    url = "/api/issues/I-1/reply"
+    assert client.post(url, json={"player": 0, "stage": 2, "send": True}).status_code == 400
+    result = client.post(url, json={"player": 0, "stage": 1, "send": True})
+    assert result.status_code == 200
+    assert result.json()["replies"]["S1"]["JA"] == sent[0] == "受け取りました。"
+    assert "our_msg" not in result.text
+    assert client.post(url, json={"player": 0, "stage": 1, "send": True}).status_code == 400
+    assert client.get("/api/state").json()["issues"][0]["followup"]["text"] == "Still happening."
+    assert client.get("/api/state").json()["issues"][0]["followup"]["who"] == 0
+    assert replies == [(game.chan, None)]
+    response = client.post("/api/issues/I-1/followup", json={"action": "new"})
+    assert response.json()["issues"][0]["followup"]["handled"] == "Made a new report"
+    saved = store.load().games["sky"]
+    assert saved.last_seen == "feedback" and len(saved.reports) == 1
+
+
+def test_failed_send_keeps_draft_and_batch_retry_skips_delivered_players(client, monkeypatch):
+    game = server.state.games["sky"]
+    issue = Issue(id="I-1", title="Startup", state=1, reports=[
+        Report(id="R01", lang="EN", text="Report", chan=game.chan),
+        Report(id="R02", lang="EN", text="Report", chan=game.chan),
+    ], text={"1-1": "Saved draft"})
+    game.issues = [issue]
+    fail = True
+    sent = []
+
+    def send(chan, report, text):
+        if fail and report.id == "R02":
+            raise RuntimeError("Discord unavailable.")
+        sent.append((report.id, text))
+        return report.id
+
+    monkeypatch.setattr(discord, "send_reply", send)
+    response = client.post("/api/issues/I-1/reply", json={"player": 1, "stage": 1, "text": "Edited", "send": True})
+    assert response.status_code == 400
+    assert issue.text["1-1"] == "Saved draft" and not issue.sent
+    response = client.post("/api/issues/I-1/reply-all")
+    assert response.status_code == 400 and response.json()["detail"].endswith(" : Discord unavailable.")
+    assert store.load().games["sky"].issues[0].sent == {"0-1": True}
+    fail = False
+    assert client.post("/api/issues/I-1/reply-all").status_code == 200
+    assert [player for player, _ in sent] == ["R01", "R02"]
+    assert sent[-1][1] == "Saved draft"
