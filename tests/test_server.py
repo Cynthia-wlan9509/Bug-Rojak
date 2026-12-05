@@ -556,3 +556,46 @@ def test_repair_timer_and_failure_allow_retry(client, monkeypatch, tmp_path):
     result = wait_for_fix(client, issue.id)
     assert result["state"] == 3 and result["error"] == "Could not fix the issue : Repair failed."
     assert store.load().games["sky"].issues[0].working is None
+
+
+def test_connect_another_repository(client, monkeypatch, tmp_path):
+    repo = tmp_path / "other"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "shop.py").write_text("# shop\ndef buy():\n    pass\n", encoding="utf-8")
+
+    response = client.post("/api/games/sky/repo", json={"source": str(tmp_path / "missing")})
+    assert response.status_code == 400 and response.json()["detail"] == "That folder does not exist."
+    response = client.post("/api/games/sky/repo", json={"source": " "})
+    assert response.status_code == 400
+
+    monkeypatch.setenv("BR_REPO_LOCK", "1")
+    response = client.post("/api/games/sky/repo", json={"source": str(repo)})
+    assert response.status_code == 400
+    assert client.get("/api/state").json()["map"] == []
+    monkeypatch.delenv("BR_REPO_LOCK")
+
+    state = client.post("/api/games/sky/repo", json={"source": str(repo)}).json()
+    game = next(game for game in state["games"] if game["id"] == "sky")
+    assert game["code"] is True and game["files"] == 1 and Path(game["repo"]) == repo.resolve()
+    assert state["map"] == [{"file": "src/shop.py", "lines": 3, "about": "shop", "symbols": ["buy"]}]
+
+    state = client.post("/api/reset").json()
+    assert next(game for game in state["games"] if game["id"] == "sky")["repo"] == "demo_game/sky-island"
+
+
+def test_clone_github_repository(client, monkeypatch, tmp_path):
+    calls = []
+
+    def clone(command, **options):
+        calls.append(command)
+        target = Path(command[-1])
+        target.mkdir(parents=True)
+        (target / "main.py").write_text("def run():\n    pass\n", encoding="utf-8")
+
+    monkeypatch.setattr(server.subprocess, "run", clone)
+    state = client.post("/api/games/forest/repo", json={"source": "https://github.com/example/demo.git"}).json()
+
+    assert calls[0][:5] == ["git", "clone", "--depth", "1", "--quiet"]
+    assert calls[0][5] == "https://github.com/example/demo.git"
+    game = next(game for game in state["games"] if game["id"] == "forest")
+    assert game["files"] == 1 and Path(game["repo"]).name == "example-demo"

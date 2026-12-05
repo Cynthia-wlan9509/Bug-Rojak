@@ -128,3 +128,25 @@ def test_find_origin_retries_with_all_files(monkeypatch):
     assert len(calls) == 3
     assert list(calls[1]["files"]) == ["shop.js"]
     assert set(calls[2]["files"]) == {path.name for path in REPO.iterdir()}
+
+
+def test_feature_map_nested_paths_and_languages(tmp_path):
+    (tmp_path / "Scripts").mkdir()
+    (tmp_path / "node_modules" / "x").mkdir(parents=True)
+    (tmp_path / "node_modules" / "x" / "index.js").write_text("function hidden() {}\n", encoding="utf-8")
+    (tmp_path / "Scripts" / "Player.cs").write_text(
+        "// player health\npublic class Player {\n    public void TakeDamage(int amount) { }\n}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "main.go").write_text("func (s *Server) Start(port int) error { return nil }\n", encoding="utf-8")
+    (tmp_path / "ui.lua").write_text("-- shop window\nfunction M.open(id)\nend\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# Title\nThis class that does things\n", encoding="utf-8")
+
+    entries = {entry["file"]: entry for entry in feature_map(tmp_path)}
+
+    assert set(entries) == {"main.go", "README.md", "ui.lua", "Scripts/Player.cs"}
+    assert entries["Scripts/Player.cs"]["symbols"] == ["Player", "TakeDamage"]
+    assert entries["Scripts/Player.cs"]["about"] == "player health"
+    assert entries["main.go"]["symbols"] == ["Start"]
+    assert entries["ui.lua"]["symbols"] == ["M.open"]
+    assert entries["README.md"] == {"file": "README.md", "lines": 2, "about": "", "symbols": []}

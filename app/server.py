@@ -1,7 +1,9 @@
 import math
 import os
+import re
 import shutil
 import stat
+import subprocess
 import unicodedata
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -29,6 +31,8 @@ ETA = {
 PRIVATE_REPORT_FIELDS = {"mock_en", "msg", "our_msg", "author", "held", "cleared"}
 followup_checked = {}
 fix_started = {}
+repo_maps = {}
+GITHUB = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
 
 
 @asynccontextmanager
@@ -37,6 +41,7 @@ async def lifespan(app):
     state = store.load()
     followup_checked.clear()
     fix_started.clear()
+    repo_maps.clear()
     llm.set_agent(state.agent, state.api_key, state.api_model)
     for game in state.games.values():
         game.running = 0
@@ -59,6 +64,13 @@ def held_preview(text: str) -> str:
     return preview[:200] + "…" if len(preview) > 200 else preview
 
 
+def repo_map(game) -> list[dict]:
+    cached = repo_maps.get(game.id)
+    if cached is None or cached[0] != game.repo:
+        cached = repo_maps[game.id] = (game.repo, codesearch.feature_map(ROOT / game.repo))
+    return cached[1]
+
+
 def view(state: State) -> dict:
     """Build the complete API state from the saved state."""
     game = state.games[state.cur]
@@ -67,7 +79,7 @@ def view(state: State) -> dict:
         row = item.model_dump(include={
             "id", "name", "stage", "chan", "repo", "discord", "code", "imported", "ran",
         })
-        row.update(files=sum(path.is_file() for path in (ROOT / item.repo).rglob("*")),
+        row.update(files=len(repo_map(item)),
                    reports=len(item.reports), issues=len(item.issues))
         games.append(row)
     issues = []
@@ -99,7 +111,7 @@ def view(state: State) -> dict:
         "eta": {key: state.took.get(key, 1 if mock else defaults[state.agent == "api"])
                 for key, defaults in ETA.items()},
         "games": games, "reports": reports, "issues": issues,
-        "map": codesearch.feature_map(ROOT / game.repo) if game.code else [],
+        "map": repo_map(game) if game.code else [],
         "held": [
             {"id": report.id, "text": held_preview(report.text), "chars": len(report.text),
              "chan": report.chan, "reason": report.held}
@@ -223,10 +235,50 @@ def connect_channel(game_id: str):
         return save_view()
 
 
+def resolve_repository(source: str) -> str:
+    match = GITHUB.fullmatch(source)
+    if match:
+        target = (Path(os.getenv("BR_STATE", "state")) / "repos" / f"{match[1]}-{match[2]}").resolve()
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            url = f"https://github.com/{match[1]}/{match[2]}.git"
+            try:
+                subprocess.run(
+                    ["git", "clone", "--depth", "1", "--quiet", url, str(target)],
+                    check=True, capture_output=True, timeout=180,
+                )
+            except (OSError, subprocess.SubprocessError):
+                if target.exists():
+                    shutil.rmtree(target, onexc=remove_readonly)
+                bad("Could not clone that repository.")
+        return str(target)
+    folder = Path(source.strip('"')).expanduser()
+    if not folder.is_absolute():
+        folder = ROOT / folder
+    if not folder.is_dir():
+        bad("That folder does not exist.")
+    return str(folder.resolve())
+
+
 @app.post("/api/games/{game_id}/repo")
-def connect_repository(game_id: str):
+def connect_repository(game_id: str, body: dict | None = Body(default=None)):
     with lock:
-        require_game(game_id).code = True
+        game = require_game(game_id)
+        source = (body or {}).get("source")
+        if source is not None:
+            if not isinstance(source, str) or not source.strip():
+                bad("Enter a folder path or a GitHub address.")
+            if os.getenv("BR_REPO_LOCK") == "1":
+                bad("Other repositories are turned off on this deployment.")
+            idle()
+            if any(issue.code.origin is not None for issue in game.issues):
+                bad("This game already has code findings. Start over before switching the repository.")
+            repo = resolve_repository(source.strip())
+            if not codesearch.feature_map(repo):
+                bad("No readable source files in that folder.")
+            game.repo = repo
+        game.code = True
+        repo_maps.pop(game.id, None)
         return save_view()
 
 
@@ -323,6 +375,7 @@ def reset():
         work = Path(os.getenv("BR_STATE", "state")) / "work"
         if work.exists():
             shutil.rmtree(work, onexc=remove_readonly)
+        repo_maps.clear()
         fresh = store.reset()
         for field in State.model_fields:
             setattr(state, field, getattr(fresh, field))

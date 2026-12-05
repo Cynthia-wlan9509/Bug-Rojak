@@ -76,6 +76,9 @@
   const heading = title => html`<h1 className="h1">${title}</h1>`;
   const intro = () => null;
   const thumb = small => html`<div className="thumb" style=${small ? {width:40,height:40} : undefined}>IMG</div>`;
+  const repoName = repo => repo.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
+  const mapCount = node => node.files.length+Object.values(node.dirs).reduce((sum,dir)=>sum+mapCount(dir),0);
+  const mapHit = (node, hits) => node.files.some(entry=>hits[entry.file]) || Object.values(node.dirs).some(dir=>mapHit(dir,hits));
   const mapTree = entries => {
     const root={dirs:{},files:[]};
     entries.forEach(entry=>{
@@ -87,9 +90,13 @@
     return root;
   };
   const mapKinds={js:"gold",jsx:"gold",ts:"arcoblue",tsx:"arcoblue",py:"green",css:"cyan",html:"orangered"};
-  const mapNode = (node, hits, open) => html`<ul className="ft">
+  const mapNode = (node, hits, open, wide) => html`<ul className="ft">
     ${Object.entries(node.dirs).map(([name,dir])=>html`<li key=${"dir:"+name}>
-      <div className="fn"><code className="fd">${name}/</code></div>${mapNode(dir,hits,open)}
+      <details open=${wide || mapHit(dir,hits)}>
+        <summary className="fn"><code className="fd">${name}/</code>
+          <span className="sub">${L(`${mapCount(dir)} files`,`${mapCount(dir)} 个文件`)}</span></summary>
+        ${mapNode(dir,hits,open,wide)}
+      </details>
     </li>`)}
     ${node.files.map(({file,name,about,symbols,lines})=>html`<li key=${name}>
       <div className="fn">
@@ -114,7 +121,7 @@
     </div>`;
 
   let S, G, page="inbox", chan="all", busy=null, runT0=0, runKey="run", tab=null;
-  let pick, apiKey="", apiModel, rplayer="0";
+  let pick, apiKey="", apiModel, rplayer="0", repoSource="";
   let listW=Number(localStorage.getItem("br-list-w")), sideW=Number(localStorage.getItem("br-side-w"));
   const selection = {};
   const current = () => selection[S.cur] ||= {sel:null,rsel:null,filter:"all"};
@@ -895,7 +902,7 @@
       lines=S.games.map(game=>{
         const name=[game.name+" ",html`<${Tag} key="stage" color=${game.stage==="Live" ? "green" : "gray"}>${stage(game.stage)}<//>`];
         const channel=game.discord ? `Discord ${game.chan}` : L("No channel yet","还没接渠道");
-        const repo=game.code ? game.repo : L("No code connected","没接代码");
+        const repo=game.code ? repoName(game.repo) : L("No code connected","没接代码");
         const count=game.ran ? L(`${game.issues} issues`,`${game.issues} 个问题`) : L("not run yet","还没跑");
         const end=game.id===S.cur ? html`<${Tag} color="arcoblue">${L("Open now","当前打开")}<//>`
           : html`<${Button} disabled=${isBusy()} onClick=${()=>openGame(game.id,force,true)}>${L("Open","打开")}<//>`;
@@ -959,9 +966,24 @@
       description=L("Optional. Connect the game's code and the agent can find the line behind a bug, look ahead, and fix it.",
         "可选。接上游戏代码后，agent 才能找到 bug 背后的那一行、举一反三、修复。");
       lines=[
-        Line(G.repo,G.code ? L(`${G.files} files indexed · read-only`,`已索引 ${G.files} 个文件 · 只读`)
+        Line(repoName(G.repo),G.code ? L(`${G.files} files indexed · read-only`,`已索引 ${G.files} 个文件 · 只读`)
           : L("A folder on this computer or a GitHub repository. Read-only.","这台电脑上的文件夹或一个 GitHub 仓库。只读。"),
           G.code ? OK() : connect("repo",L("Repository connected.","代码仓库已接入。"))),
+        Line(L("Use another repository","换一个仓库"),
+          L("Paste a folder path on this computer or a public GitHub address. Read-only.","粘贴这台电脑上的文件夹路径，或一个公开的 GitHub 地址。只读。"),
+          html`<${Space}>
+            <${Input} style=${{width:330}} placeholder="https://github.com/owner/repo" disabled=${isBusy()}
+              value=${repoSource} onChange=${value=>{repoSource=value;force();}}/>
+            <${Button} ...${actionState(gamePath("repo"),{source:repoSource.trim()})}
+              disabled=${!repoSource.trim() || actionState(gamePath("repo"),{source:repoSource.trim()}).disabled}
+              onClick=${async()=>{
+                if (await call(gamePath("repo"),{source:repoSource.trim()},null,force)) {
+                  repoSource="";
+                  force();
+                  Message.success(L("Repository connected.","代码仓库已接入。"));
+                }
+              }}>${L("Connect","接入")}<//>
+          <//>`),
         G.code && Line(L("Find in code","找代码"),L("Let the agent search this repository for the line behind a confirmed issue","让 agent 在仓库里找已确认问题背后的那一行"),html`<${Tag} color="green">${L("On","已开启")}<//>`),
         G.code && Line(L("Recommend a look-ahead","建议举一反三"),L("The agent suggests it; a person decides each time","agent 给建议，每次由人决定"),html`<${Tag} color="green">${L("On","已开启")}<//>`),
         G.code && Line(L("Codex fixes","Codex 修复"),L("On its own branch, in a copy of the repository, without network. Nothing is merged until a person approves.","在它自己的分支、仓库副本里干，不联网。人批准之前什么都不合并。"),html`<${Tag} color="purple">Codex<//>`),
@@ -974,7 +996,7 @@
         <div className="sub">${L("How a player's words find their way to a file. Built from the code itself: no tokens spent.",
           "玩家说的话怎么找到对应的文件。直接从代码里读出来，不花额度。")}</div>
         <div className="pane" style=${{padding:"16px 20px",marginTop:14}}>
-          <div className="fn"><code className="fr">${G.repo}</code>
+          <div className="fn"><code className="fr">${repoName(G.repo)}</code>
             <span className="sub g">${L(`${S.map.length} files · ${S.map.reduce((sum,entry)=>sum+entry.lines,0)} lines`,
               `${S.map.length} 个文件 · ${S.map.reduce((sum,entry)=>sum+entry.lines,0)} 行`)}</span>
             <span className="sub">${L("A tag marks the file where an issue was found. Click it to open the issue.",
@@ -985,7 +1007,8 @@
               if (file) (hits[file] || (hits[file]=[])).push(issue);
               return hits;
             },{}),
-            issue=>{current().sel=issue.id;current().filter="all";tab=null;go("issues");force();})}
+            issue=>{current().sel=issue.id;current().filter="all";tab=null;go("issues");force();},
+            S.map.length<=60)}
         </div>`}
       ${!G.ran && html`<div style=${{marginTop:14}}>
         <${Button} onClick=${()=>go("inbox")}>${L("← Back to Start here","← 回到“从这里开始”")}<//>

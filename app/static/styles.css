@@ -252,3 +252,7 @@ body:has(.grip.on,.sgrip.on) { user-select: none; cursor: col-resize }
 .fn .fd{color:var(--color-text-2)}
 .fn .fk{width:9px;height:9px;border-radius:3px;flex:none}
 .fn .fx{font-weight:400;font-size:12.5px;padding:0 8px;border-radius:6px;background:var(--color-fill-2);color:var(--color-text-2)}
+.ft summary{cursor:pointer;list-style:none}
+.ft summary::-webkit-details-marker{display:none}
+.ft summary::before{content:"";width:0;height:0;border:4px solid transparent;border-left:6px solid var(--color-text-3);margin-right:-2px;transition:transform .15s ease}
+.ft details[open]>summary::before{transform:rotate(90deg) translate(2px,2px)}
