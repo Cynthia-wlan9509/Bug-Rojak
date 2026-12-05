@@ -93,6 +93,7 @@ class GameState(BaseModel):
     repo: str
     discord: bool = False
     code: bool = False
+    fmap: bool = True
     imported: bool = False
     ran: bool = False
     running: int = 0

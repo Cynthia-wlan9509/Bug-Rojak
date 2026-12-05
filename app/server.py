@@ -64,10 +64,22 @@ def held_preview(text: str) -> str:
     return preview[:200] + "…" if len(preview) > 200 else preview
 
 
-def repo_map(game) -> list[dict]:
+def repo_index(game) -> tuple[int, list[dict]]:
+    build_map = game.code and game.fmap
     cached = repo_maps.get(game.id)
-    if cached is None or cached[0] != game.repo:
-        cached = repo_maps[game.id] = (game.repo, codesearch.feature_map(ROOT / game.repo))
+    key = (game.repo, build_map)
+    if cached is None or cached[0] != key:
+        repo = ROOT / game.repo
+        if build_map:
+            links = codesearch.file_links(repo)
+            entries = [
+                {**entry, "links": links.get(entry["file"], [])}
+                for entry in codesearch.feature_map(repo)
+            ]
+            index = (len(entries), entries)
+        else:
+            index = (codesearch.source_file_count(repo), [])
+        cached = repo_maps[game.id] = (key, index)
     return cached[1]
 
 
@@ -77,9 +89,9 @@ def view(state: State) -> dict:
     games = []
     for item in state.games.values():
         row = item.model_dump(include={
-            "id", "name", "stage", "chan", "repo", "discord", "code", "imported", "ran",
+            "id", "name", "stage", "chan", "repo", "discord", "code", "fmap", "imported", "ran",
         })
-        row.update(files=len(repo_map(item)),
+        row.update(files=repo_index(item)[0],
                    reports=len(item.reports), issues=len(item.issues))
         games.append(row)
     issues = []
@@ -111,7 +123,7 @@ def view(state: State) -> dict:
         "eta": {key: state.took.get(key, 1 if mock else defaults[state.agent == "api"])
                 for key, defaults in ETA.items()},
         "games": games, "reports": reports, "issues": issues,
-        "map": repo_map(game) if game.code else [],
+        "map": repo_index(game)[1],
         "held": [
             {"id": report.id, "text": held_preview(report.text), "chars": len(report.text),
              "chan": report.chan, "reason": report.held}
@@ -265,6 +277,9 @@ def connect_repository(game_id: str, body: dict | None = Body(default=None)):
     with lock:
         game = require_game(game_id)
         source = (body or {}).get("source")
+        wanted = (body or {}).get("map")
+        if "map" in (body or {}) and not isinstance(wanted, bool):
+            bad("Specify whether to build the feature map.")
         if source is not None:
             if not isinstance(source, str) or not source.strip():
                 bad("Enter a folder path or a GitHub address.")
@@ -274,9 +289,11 @@ def connect_repository(game_id: str, body: dict | None = Body(default=None)):
             if any(issue.code.origin is not None for issue in game.issues):
                 bad("This game already has code findings. Start over before switching the repository.")
             repo = resolve_repository(source.strip())
-            if not codesearch.feature_map(repo):
+            if not codesearch.source_file_count(repo):
                 bad("No readable source files in that folder.")
             game.repo = repo
+        if wanted is not None:
+            game.fmap = wanted
         game.code = True
         repo_maps.pop(game.id, None)
         return save_view()

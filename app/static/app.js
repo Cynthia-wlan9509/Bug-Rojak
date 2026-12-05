@@ -1,5 +1,5 @@
 (() => {
-  const {Layout,Menu,Badge,Tag,Button,Tabs,Steps,Statistic,Progress,Checkbox,Input,Radio,Space,Table,Empty,Message,Select}=arco;
+  const {Layout,Menu,Badge,Tag,Button,Tabs,Steps,Statistic,Progress,Checkbox,Input,Radio,Switch,Space,Table,Empty,Message,Select}=arco;
   const html=htm.bind(React.createElement);
   let lang="en";
   const L=(en,zh)=>lang==="en"?en:zh;
@@ -79,6 +79,17 @@
   const repoName = repo => repo.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
   const mapCount = node => node.files.length+Object.values(node.dirs).reduce((sum,dir)=>sum+mapCount(dir),0);
   const mapHit = (node, hits) => node.files.some(entry=>hits[entry.file]) || Object.values(node.dirs).some(dir=>mapHit(dir,hits));
+  function MapGraph({sig, entries, hits, open}) {
+    const canvas=React.useRef(null), info=React.useRef(null);
+    React.useEffect(()=>window.brGraph(canvas.current,info.current,entries,hits,open,{
+      hint:L("Each dot is a file, each line a reference between two files. Hover to see a file's neighbours, drag to move, scroll to zoom. A coloured ring marks a file where an issue was found: click it to open the issue.",
+        "每个点是一个文件，每条线是两个文件之间的引用。悬停看它的邻居，拖动可移动，滚轮缩放。带色圈的是出了问题的文件，点它打开那个问题。"),
+      capped:(shown,total)=>L(`Showing the ${shown} most connected of ${total} files.`,`只画了 ${total} 个文件里联系最多的 ${shown} 个。`),
+      lines:count=>L(`${count} lines`,`${count} 行`),
+      uses:(out,into)=>L(`refers to ${out} · referenced by ${into}`,`引用 ${out} 个文件 · 被 ${into} 个文件引用`),
+    }),[sig]);
+    return html`<div><canvas ref=${canvas} className="fg"/><div ref=${info} className="sub fgi"/></div>`;
+  }
   const mapTree = entries => {
     const root={dirs:{},files:[]};
     entries.forEach(entry=>{
@@ -121,7 +132,7 @@
     </div>`;
 
   let S, G, page="inbox", chan="all", busy=null, runT0=0, runKey="run", tab=null;
-  let pick, apiKey="", apiModel, rplayer="0", repoSource="";
+  let pick, apiKey="", apiModel, rplayer="0", repoSource="", mapWanted=true, mapView="graph";
   let listW=Number(localStorage.getItem("br-list-w")), sideW=Number(localStorage.getItem("br-side-w"));
   const selection = {};
   const current = () => selection[S.cur] ||= {sel:null,rsel:null,filter:"all"};
@@ -968,22 +979,32 @@
       lines=[
         Line(repoName(G.repo),G.code ? L(`${G.files} files indexed · read-only`,`已索引 ${G.files} 个文件 · 只读`)
           : L("A folder on this computer or a GitHub repository. Read-only.","这台电脑上的文件夹或一个 GitHub 仓库。只读。"),
-          G.code ? OK() : connect("repo",L("Repository connected.","代码仓库已接入。"))),
+          G.code ? OK() : html`<${Space}>
+            <${Checkbox} checked=${mapWanted} disabled=${isBusy()} onChange=${value=>{mapWanted=value;force();}}>
+              ${L("Build a feature map","建立功能地图")}<//>
+            <${Button} type="primary" ...${actionState(gamePath("repo"),{map:mapWanted})} onClick=${async()=>{
+              if (await call(gamePath("repo"),{map:mapWanted},null,force)) Message.success(L("Repository connected.","代码仓库已接入。"));
+            }}>${L("Connect","去接入")}<//>
+          <//>`),
         Line(L("Use another repository","换一个仓库"),
           L("Paste a folder path on this computer or a public GitHub address. Read-only.","粘贴这台电脑上的文件夹路径，或一个公开的 GitHub 地址。只读。"),
           html`<${Space}>
             <${Input} style=${{width:330}} placeholder="https://github.com/owner/repo" disabled=${isBusy()}
               value=${repoSource} onChange=${value=>{repoSource=value;force();}}/>
-            <${Button} ...${actionState(gamePath("repo"),{source:repoSource.trim()})}
-              disabled=${!repoSource.trim() || actionState(gamePath("repo"),{source:repoSource.trim()}).disabled}
+            <${Button} ...${actionState(gamePath("repo"),{source:repoSource.trim(),map:mapWanted})}
+              disabled=${!repoSource.trim() || actionState(gamePath("repo"),{source:repoSource.trim(),map:mapWanted}).disabled}
               onClick=${async()=>{
-                if (await call(gamePath("repo"),{source:repoSource.trim()},null,force)) {
+                if (await call(gamePath("repo"),{source:repoSource.trim(),map:mapWanted},null,force)) {
                   repoSource="";
                   force();
                   Message.success(L("Repository connected.","代码仓库已接入。"));
                 }
               }}>${L("Connect","接入")}<//>
           <//>`),
+        G.code && Line(L("Feature map","功能地图"),
+          L("Read the code once, with rules only, and draw how the files refer to each other. No tokens spent.",
+            "用规则把代码读一遍，画出文件之间怎么互相引用。不花额度。"),
+          html`<${Switch} checked=${G.fmap} disabled=${isBusy()} onChange=${value=>call(gamePath("repo"),{map:value},null,force)}/>`),
         G.code && Line(L("Find in code","找代码"),L("Let the agent search this repository for the line behind a confirmed issue","让 agent 在仓库里找已确认问题背后的那一行"),html`<${Tag} color="green">${L("On","已开启")}<//>`),
         G.code && Line(L("Recommend a look-ahead","建议举一反三"),L("The agent suggests it; a person decides each time","agent 给建议，每次由人决定"),html`<${Tag} color="green">${L("On","已开启")}<//>`),
         G.code && Line(L("Codex fixes","Codex 修复"),L("On its own branch, in a copy of the repository, without network. Nothing is merged until a person approves.","在它自己的分支、仓库副本里干，不联网。人批准之前什么都不合并。"),html`<${Tag} color="purple">Codex<//>`),
@@ -991,25 +1012,36 @@
     }
     return html`${heading(L(...pages[page]))}${intro(description)}
       <div className="pane" style=${{padding:"4px 20px",marginTop:14}}>${lines}</div>
-      ${page==="repo" && G.code && S.map?.length>0 && html`
+      ${page==="repo" && G.code && !G.fmap && html`<div className="sub" style=${{marginTop:18}}>
+        ${L("The feature map is off for this repository. Turn it on above to read the code and draw the graph.",
+          "这个仓库没有开功能地图。在上面打开后会把代码读一遍并画出图谱。")}</div>`}
+      ${page==="repo" && G.code && S.map?.length>0 && (()=>{
+        const hits=S.issues.reduce((found,issue)=>{
+          const file=issue.code?.origin?.file;
+          if (file) (found[file] || (found[file]=[])).push(issue);
+          return found;
+        },{});
+        const openIssue=issue=>{current().sel=issue.id;current().filter="all";tab=null;go("issues");force();};
+        const total=S.map.reduce((sum,entry)=>sum+entry.lines,0);
+        const refs=S.map.reduce((sum,entry)=>sum+entry.links.length,0);
+        return html`
         <div className="sec">${L("Feature map","功能地图")}</div>
         <div className="sub">${L("How a player's words find their way to a file. Built from the code itself: no tokens spent.",
           "玩家说的话怎么找到对应的文件。直接从代码里读出来，不花额度。")}</div>
         <div className="pane" style=${{padding:"16px 20px",marginTop:14}}>
           <div className="fn"><code className="fr">${repoName(G.repo)}</code>
-            <span className="sub g">${L(`${S.map.length} files · ${S.map.reduce((sum,entry)=>sum+entry.lines,0)} lines`,
-              `${S.map.length} 个文件 · ${S.map.reduce((sum,entry)=>sum+entry.lines,0)} 行`)}</span>
-            <span className="sub">${L("A tag marks the file where an issue was found. Click it to open the issue.",
-              "标签标出问题落在哪个文件，点一下打开那个问题。")}</span></div>
-          ${mapNode(mapTree(S.map),
-            S.issues.reduce((hits,issue)=>{
-              const file=issue.code?.origin?.file;
-              if (file) (hits[file] || (hits[file]=[])).push(issue);
-              return hits;
-            },{}),
-            issue=>{current().sel=issue.id;current().filter="all";tab=null;go("issues");force();},
-            S.map.length<=60)}
-        </div>`}
+            <span className="sub g">${L(`${S.map.length} files · ${total} lines · ${refs} references`,
+              `${S.map.length} 个文件 · ${total} 行 · ${refs} 处引用`)}</span>
+            <${Radio.Group} type="button" size="small" value=${mapView} onChange=${value=>{mapView=value;force();}}>
+              <${Radio} value="graph">${L("Graph","图谱")}<//>
+              <${Radio} value="tree">${L("Tree","目录树")}<//>
+            <//></div>
+          ${mapView==="graph"
+            ? html`<${MapGraph} key=${lang+":"+G.id+":"+G.repo} entries=${S.map} hits=${hits} open=${openIssue}
+                sig=${[lang,G.repo,S.map.length,refs,Object.keys(hits).join()].join("|")}/>`
+            : mapNode(mapTree(S.map),hits,openIssue,S.map.length<=60)}
+        </div>`;
+      })()}
       ${!G.ran && html`<div style=${{marginTop:14}}>
         <${Button} onClick=${()=>go("inbox")}>${L("← Back to Start here","← 回到“从这里开始”")}<//>
       </div>`}`;

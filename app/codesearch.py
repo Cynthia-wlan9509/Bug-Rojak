@@ -83,6 +83,49 @@ def feature_map(repo_dir) -> list[dict]:
     return entries
 
 
+def source_file_count(repo_dir) -> int:
+    try:
+        return len(_source_files(repo_dir))
+    except (OSError, TypeError, ValueError):
+        return 0
+
+
+def file_links(repo_dir) -> dict[str, list[str]]:
+    """Which files each file refers to, read from imports and shared names."""
+    try:
+        files = _source_files(repo_dir)
+    except (OSError, TypeError, ValueError):
+        return {}
+    owners, stems = {}, {}
+    for entry in feature_map(repo_dir):
+        for name in entry["symbols"]:
+            short = re.split(r"[.:]", name)[-1]
+            if len(short) >= 4:
+                owners.setdefault(short, set()).add(entry["file"])
+    for file in files:
+        if Path(file).suffix.lower() not in PROSE:
+            stems.setdefault(Path(file).stem, set()).add(file)
+    links = {}
+    for file, source in files.items():
+        if Path(file).suffix.lower() in PROSE:
+            continue
+        found = set()
+        words = set(re.findall(r"[A-Za-z_]\w{3,}", "\n".join(source)))
+        for word in words & owners.keys():
+            if len(owners[word]) == 1:
+                found |= {owner for owner in owners[word] if Path(owner).suffix == Path(file).suffix}
+        for line in source:
+            if not re.search(r"\b(?:import|from|require|include|use|using|mod)\b", line):
+                continue
+            for token in re.findall(r"[\w./-]+", line):
+                for stem in {Path(token).stem, token.rsplit(".", 1)[-1], token.rsplit("/", 1)[-1]}:
+                    if len(stems.get(stem, ())) in (1, 2):
+                        found |= stems[stem]
+        found.discard(file)
+        links[file] = sorted(found)[:24]
+    return links
+
+
 def _context(source, line, before, after, hits) -> list[CodeLine]:
     return [
         CodeLine(n=n, t=source[n - 1], k="hit" if n in hits else None)
