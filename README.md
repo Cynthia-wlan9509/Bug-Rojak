@@ -8,18 +8,7 @@ Players report bugs in their own language, sometimes with just a screenshot and 
 
 ## End-to-End Loop & 3 Human Gates
 
-```mermaid
-flowchart LR
-    D["Discord Reports"] --> M["Read & Merge<br/>Human Gate 1"]
-    M --> P["Open-Rule Priority"]
-    P -->|Money P0| H["Engineer Hand-off"]
-    P -->|Eligible Bug| L["Locate Source"]
-    L --> A["Look-ahead"]
-    A --> F["Isolated Branch Codex Fix<br/>Human Gate 2"]
-    H --> R["Multilingual Replies<br/>Human Gate 3"]
-    F --> R
-    R --> D
-```
+![The Bug Rojak loop: eight steps from a Discord report to a reply, with three human gates](docs/loop.svg)
 
 People resolve uncertain merges, approve or reject the diff, and decide when to send replies.
 
