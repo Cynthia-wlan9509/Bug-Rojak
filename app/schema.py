@@ -1,0 +1,111 @@
+from pydantic import BaseModel, Field
+
+
+class Report(BaseModel):
+    id: str
+    lang: str = ""
+    text: str
+    en: str = ""
+    shot: str | None = None
+    chan: str
+    issue: str | None = None
+    conf: int | None = None
+    why: str | None = None
+    mock_en: str | None = None
+    msg: str | None = None
+    our_msg: str | None = None
+
+
+class CodeLine(BaseModel):
+    n: int | str
+    t: str
+    k: str | None = None
+
+
+class CodeSpot(BaseModel):
+    file: str
+    line: int
+    lines: list[CodeLine]
+
+
+class Variant(CodeSpot):
+    issue: str | None = None
+    known: int = 0
+    on: bool = False
+    title: str | None = None
+
+
+class Code(BaseModel):
+    origin: CodeSpot | None = None
+    variants: list[Variant] = Field(default_factory=list)
+
+
+class Fix(BaseModel):
+    summary: str
+    branch: str
+    diff: list[CodeLine] | None = None
+
+
+class Followup(BaseModel):
+    who: int
+    text: str
+    en: str
+    handled: str | None = None
+
+
+class Issue(BaseModel):
+    id: str = ""
+    pri: str = ""
+    score: int = 0
+    title: str
+    route: str = ""
+    routeWhy: str = ""
+    conf: int = 0
+    confWhy: list[str] = Field(default_factory=list)
+    rec: bool | None = None
+    pattern: str | None = None
+    state: int = 0
+    ahead: str | None = None
+    found: str | None = None
+    working: int | None = None
+    error: str | None = None
+    handoff: str | None = None
+    manual: bool | None = None
+    fixedBy: str | None = None
+    fixed: list[CodeSpot] | None = None
+    reports: list[Report] = Field(default_factory=list)
+    factors: list[tuple[str, str, str]] = Field(default_factory=list)
+    code: Code = Field(default_factory=Code)
+    fix: Fix | None = None
+    followup: Followup | None = None
+    sent: dict[str, bool] = Field(default_factory=dict)
+    text: dict[str, str] = Field(default_factory=dict)
+
+
+class GameState(BaseModel):
+    id: str
+    name: str
+    stage: str
+    chan: str
+    repo: str
+    discord: bool = False
+    code: bool = False
+    imported: bool = False
+    ran: bool = False
+    running: int = 0
+    error: str | None = None
+    reports: list[Report] = Field(default_factory=list)
+    issues: list[Issue] = Field(default_factory=list)
+    last_seen: str | None = None
+    replies: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+
+class State(BaseModel):
+    cur: str = "sky"
+    agent: str | None = None
+    api_key: str | None = None
+    api_model: str | None = None
+    took: dict[str, float] = Field(default_factory=dict)
+    took_for: str = ""
+    accuracy: dict[str, int] | None = None
+    games: dict[str, GameState] = Field(default_factory=dict)
