@@ -6,9 +6,9 @@ from time import monotonic, sleep
 import pytest
 from fastapi.testclient import TestClient
 
-from app import codesearch, llm, pipeline, server, store, variants
+from app import agentfix, codesearch, llm, pipeline, server, store, variants
 from app.connectors import discord
-from app.schema import Code, CodeSpot, Issue, Report
+from app.schema import Code, CodeSpot, Issue, Report, Variant
 
 
 @pytest.fixture
@@ -326,3 +326,150 @@ def test_failed_send_keeps_draft_and_batch_retry_skips_delivered_players(client,
     assert client.post("/api/issues/I-1/reply-all").status_code == 200
     assert [player for player, _ in sent] == ["R01", "R02"]
     assert sent[-1][1] == "Saved draft"
+
+
+def wait_for_fix(client, issue_id):
+    deadline = monotonic() + 10
+    while monotonic() < deadline:
+        result = client.get("/api/state").json()
+        issue = next(item for item in result["issues"] if item["id"] == issue_id)
+        if "working" not in issue:
+            return issue
+        sleep(.01)
+    pytest.fail("Background repair did not finish.")
+
+
+def test_import_through_approved_fix_and_third_reply(client, monkeypatch):
+    delivered = []
+
+    def send_reply(chan, report, text):
+        delivered.append((chan, report.id, text))
+        return f"sent-{len(delivered)}"
+
+    monkeypatch.setattr(discord, "send_reply", send_reply)
+
+    def post(path, **body):
+        response = client.post("/api" + path, json=body)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    post("/games/sky/channel")
+    post("/games/sky/repo")
+    post("/agent", agent="desktop")
+    assert len(post("/games/sky/import")["reports"]) == 16
+    assert post("/games/sky/run")["running"] == 1
+    state = wait_for_run(client).json()
+    issue = next(item for item in state["issues"] if any(r["id"] == "R06" for r in item["reports"]))
+    issue_id = issue["id"]
+    player = next(index for index, report in enumerate(issue["reports"]) if report["id"] == "R06")
+    report = issue["reports"][player]
+    path = f"/issues/{issue_id}"
+    post(path + "/merge")
+    post(path + "/reply", player=player, stage=1, send=True)
+    post(path + "/find-code")
+    post(path + "/reply", player=player, stage=2, send=True)
+    post(path + "/look-ahead", yes=True)
+    pending = post(path + "/fix")
+    assert next(i for i in pending["issues"] if i["id"] == issue_id)["working"] == 1
+    preview = wait_for_fix(client, issue_id)
+    assert preview["state"] == 4, preview.get("error")
+    assert {line["k"] for line in preview["fix"]["diff"]} == {"file", "add", "del"}
+
+    rejected = post(path + "/reject")
+    issue = next(i for i in rejected["issues"] if i["id"] == issue_id)
+    assert issue["state"] == 3 and "fix" not in issue
+    assert all(variant["on"] for variant in issue["code"]["variants"])
+    post(path + "/fix")
+    assert wait_for_fix(client, issue_id)["state"] == 4
+    state = post(path + "/approve")
+    issues = {item["id"]: item for item in state["issues"]}
+    approved = issues[issue_id]
+    assert approved["state"] == 5 and approved["fixedBy"] == "Codex"
+    assert [spot["file"] for spot in approved["fixed"]] == ["startup.js", "battle.js", "guild.js"]
+    for variant in approved["code"]["variants"]:
+        related = issues[variant["issue"]]
+        assert related["state"] == 5 and related["fixedBy"] == f"Codex, together with {issue_id}"
+        assert related["fixed"] == [related["code"]["origin"]]
+        assert related["ahead"] == "none"
+        assert [line["t"] for line in related["fix"]["diff"] if line["k"] == "file"] == [variant["file"]]
+
+    state = post(path + "/reply", player=player, stage=3, send=True)
+    final = next(i for i in state["issues"] if i["id"] == issue_id)
+    assert all(final["sent"][f"{player}-{stage}"] for stage in (1, 2, 3))
+    assert delivered == [(report["chan"], "R06", state["replies"][f"S{stage}"][report["lang"]])
+                         for stage in (1, 2, 3)]
+
+
+def test_round_three_route_and_step_guards(client):
+    game = server.state.games["sky"]
+    issue = Issue(id="I-1", title="Startup", route="codex", state=3,
+                  code=Code(origin=CodeSpot(file="startup.js", line=1, lines=[])))
+    game.issues = [issue]
+
+    def denied(action):
+        before = client.get("/api/state").json()
+        response = client.post("/api/issues/I-1/" + action)
+        assert response.status_code == 400
+        assert client.get("/api/state").json() == before
+
+    denied("fix")
+    game.code = True
+    game.running = 1
+    denied("fix")
+    game.running = 0
+    issue.working = 1
+    denied("fix")
+    issue.working = None
+    issue.state = 2
+    denied("fix")
+    issue.state = 3
+    for action in ("approve", "reject", "mark-fixed"):
+        denied(action)
+    for route, manual in (("person", None), ("codex", True)):
+        issue.route, issue.manual, issue.state = route, manual, 3
+        denied("fix")
+        denied("mark-fixed")
+        issue.state = 4
+        denied("approve")
+        denied("reject")
+    issue.manual = None
+    denied("mark-fixed")
+    issue.manual = True
+    result = client.post("/api/issues/I-1/mark-fixed").json()["issues"][0]
+    assert result["state"] == 5 and result["fixedBy"] == "A person"
+    assert client.post("/api/issues/unknown/approve").status_code == 404
+
+
+def test_repair_timer_and_failure_allow_retry(client, monkeypatch, tmp_path):
+    game = server.state.games["sky"]
+    game.code = True
+    issue = Issue(id="I-1", title="Startup", route="codex", state=3, error="Previous failure",
+                  code=Code(origin=CodeSpot(file="startup.js", line=1, lines=[])))
+    issue.code.variants = [Variant(file="battle.js", line=1, lines=[], on=True)]
+    game.issues = [issue]
+    started, finish = Event(), Event()
+    now = 100
+    monkeypatch.setattr(server, "monotonic", lambda: now)
+
+    def failed_fix(draft, spots, repo_dir, work_dir):
+        assert draft.id == issue.id and [spot.file for spot in spots] == ["startup.js"]
+        assert repo_dir == server.ROOT / game.repo and work_dir == tmp_path / "work" / "sky"
+        started.set()
+        assert finish.wait(5)
+        raise RuntimeError("Repair failed.")
+
+    monkeypatch.setattr(agentfix, "run_fix", failed_fix)
+    try:
+        response = client.post("/api/issues/I-1/fix").json()["issues"][0]
+        assert response["working"] == 1 and "error" not in response
+        assert started.wait(5)
+        now += 4
+        assert client.get("/api/state").json()["issues"][0]["working"] == 4
+        assert client.post("/api/issues/I-1/fix").status_code == 400
+        response = client.post("/api/issues/I-1/variant", json={"file": "battle.js", "on": False})
+        assert response.status_code == 400 and issue.code.variants[0].on
+    finally:
+        finish.set()
+    result = wait_for_fix(client, issue.id)
+    assert result["state"] == 3 and result["error"] == "Could not fix the issue : Repair failed."
+    assert store.load().games["sky"].issues[0].working is None

@@ -12,9 +12,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import codesearch, llm, notify, pipeline, store, triage, variants
+from app import agentfix, codesearch, llm, notify, pipeline, store, triage, variants
 from app.connectors import discord
-from app.schema import State
+from app.schema import CodeSpot, State
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +27,7 @@ ETA = {
 }
 PRIVATE_REPORT_FIELDS = {"mock_en", "msg", "our_msg"}
 followup_checked = {}
+fix_started = {}
 
 
 @asynccontextmanager
@@ -34,9 +35,12 @@ async def lifespan(app):
     global state
     state = store.load()
     followup_checked.clear()
+    fix_started.clear()
     llm.set_agent(state.agent, state.api_key, state.api_model)
     for game in state.games.values():
         game.running = 0
+        for issue in game.issues:
+            issue.working = None
     yield
 
 
@@ -66,6 +70,9 @@ def view(state: State) -> dict:
             "reports": {"__all__": PRIVATE_REPORT_FIELDS},
             "code": {"variants": {"__all__": {"title"}}},
         })
+        started = fix_started.get((game.id, issue.id))
+        if started is not None:
+            row["working"] = max(1, int(monotonic() - started))
         for report in row["reports"]:
             report["issue"] = issue.id
             membership[report["id"]] = {
@@ -403,6 +410,8 @@ def toggle_variant(issue_id: str, body: dict):
         _, issue = require_issue(issue_id)
         if issue.state != 3:
             bad("This issue is not ready to select variants.")
+        if issue.working is not None:
+            bad("Wait for the current work to finish.")
         file, on = body.get("file"), body.get("on")
         if not isinstance(file, str) or not isinstance(on, bool):
             bad("Supply a variant file and selection.")
@@ -468,6 +477,134 @@ def handle_followup(issue_id: str, body: dict):
         if not issue.followup or issue.followup.handled:
             bad("There is no unhandled feedback for this issue.")
         issue.followup.handled = "Added to this issue" if action == "add" else "Made a new report"
+        return save_view()
+
+
+def require_codex_issue(issue_id, step):
+    game, issue = require_issue(issue_id)
+    if issue.route == "person" or issue.manual:
+        bad("This issue needs an engineer.")
+    if issue.state != step:
+        bad("This issue is not ready for that repair action.")
+    return game, issue
+
+
+def work_directory(game):
+    return Path(os.getenv("BR_STATE", "state")) / "work" / game.id
+
+
+def repair_targets(game, issue, changed_files=()):
+    targets = [(issue.code.origin, None)]
+    if issue.ahead == "done":
+        by_id = {item.id: item for item in game.issues}
+        for variant in issue.code.variants:
+            related = by_id.get(variant.issue)
+            if not variant.on or related is None or related is issue:
+                continue
+            if variant.file not in changed_files and (
+                related.state >= 5 or related.route == "person" or related.manual
+            ):
+                continue
+            targets.append((CodeSpot(file=variant.file, line=variant.line, lines=variant.lines), related))
+    return targets
+
+
+@app.post("/api/issues/{issue_id}/fix")
+def fix_issue(issue_id: str):
+    with lock:
+        game, issue = require_codex_issue(issue_id, 3)
+        idle()
+        if not game.code:
+            bad("Connect a repository first.")
+        if issue.code.origin is None:
+            bad("Find the code before fixing this issue.")
+        spots = [spot for spot, _ in repair_targets(game, issue)]
+        repo_dir, work_dir = ROOT / game.repo, work_directory(game)
+        draft = issue.model_copy(deep=True)
+        key = (game.id, issue.id)
+        started = monotonic()
+        fix_started[key] = started
+        issue.working, issue.error = 1, None
+        result = save_view()
+
+        def work():
+            try:
+                fix = agentfix.run_fix(draft, spots, repo_dir, work_dir)
+            except Exception as exc:
+                with lock:
+                    issue.error = f"Could not fix the issue : {exc}"
+                    issue.working = None
+                    fix_started.pop(key)
+                    store.save(state)
+            else:
+                with lock:
+                    issue.fix, issue.state, issue.working = fix, 4, None
+                    fix_started.pop(key)
+                    record("fix", started)
+                    store.save(state)
+
+        Thread(target=work, daemon=True).start()
+        return result
+
+
+@app.post("/api/issues/{issue_id}/approve")
+def approve_fix(issue_id: str):
+    with lock:
+        game, issue = require_codex_issue(issue_id, 4)
+        idle()
+        if issue.fix is None or issue.code.origin is None:
+            bad("There is no repair to approve.")
+        diff_by_file = {}
+        lines = None
+        for line in issue.fix.diff or []:
+            if line.k == "file":
+                lines = diff_by_file.setdefault(line.t, [])
+            if lines is not None:
+                lines.append(line)
+        targets = repair_targets(game, issue, diff_by_file)
+        try:
+            agentfix.approve(issue, work_directory(game))
+        except Exception as exc:
+            bad(f"Could not approve the repair : {exc}")
+        issue.state, issue.fixedBy = 5, "Codex"
+        issue.fixed = [spot for spot, _ in targets]
+        for spot, related in targets[1:]:
+            if related.state >= 5 or related.route == "person" or related.manual:
+                continue
+            related.state, related.fixedBy = 5, f"Codex, together with {issue.id}"
+            if related.ahead is None:
+                related.ahead = "none"
+            if related.code.origin is None:
+                related.code.origin = spot
+            related.fixed = [related.code.origin]
+            related.fix = issue.fix.model_copy(deep=True, update={"diff": diff_by_file.get(spot.file, [])})
+        return save_view()
+
+
+@app.post("/api/issues/{issue_id}/reject")
+def reject_fix(issue_id: str):
+    with lock:
+        game, issue = require_codex_issue(issue_id, 4)
+        idle()
+        if issue.fix is None:
+            bad("There is no repair to reject.")
+        try:
+            agentfix.reject(issue, work_directory(game))
+        except Exception as exc:
+            bad(f"Could not reject the repair : {exc}")
+        issue.fix, issue.state = None, 3
+        return save_view()
+
+
+@app.post("/api/issues/{issue_id}/mark-fixed")
+def mark_fixed(issue_id: str):
+    with lock:
+        _, issue = require_issue(issue_id)
+        if issue.route == "codex" and not issue.manual:
+            bad("Approve the Codex repair instead.")
+        if issue.state != 4:
+            bad("This issue is not with an engineer.")
+        issue.state, issue.fixedBy = 5, "A person"
         return save_view()
 
 
