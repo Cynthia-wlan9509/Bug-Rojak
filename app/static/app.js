@@ -940,6 +940,15 @@
     }
     return html`${heading(L(...pages[page]))}${intro(description)}
       <div className="pane" style=${{padding:"4px 20px",marginTop:14}}>${lines}</div>
+      ${page==="repo" && G.code && S.map?.length>0 && html`
+        <div className="sec">${L("Feature map","功能地图")}</div>
+        <div className="sub">${L("How a player's words find their way to a file. Built from the code itself: no tokens spent.",
+          "玩家说的话怎么找到对应的文件。直接从代码里读出来，不花额度。")}</div>
+        <div className="pane" style=${{padding:"4px 20px",marginTop:14}}>
+          ${S.map.map(({file,about,symbols,lines})=>Line(file,
+            about || symbols.join(" · ") || L("No functions found","没找到函数"),
+            html`<span className="sub">${L(`${lines} lines`,`${lines} 行`)}</span>`))}
+        </div>`}
       ${!G.ran && html`<div style=${{marginTop:14}}>
         <${Button} onClick=${()=>go("inbox")}>${L("← Back to Start here","← 回到“从这里开始”")}<//>
       </div>`}`;

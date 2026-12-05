@@ -99,6 +99,7 @@ def view(state: State) -> dict:
         "eta": {key: state.took.get(key, 1 if mock else defaults[state.agent == "api"])
                 for key, defaults in ETA.items()},
         "games": games, "reports": reports, "issues": issues,
+        "map": codesearch.feature_map(ROOT / game.repo) if game.code else [],
         "held": [
             {"id": report.id, "text": held_preview(report.text), "chars": len(report.text),
              "chan": report.chan, "reason": report.held}

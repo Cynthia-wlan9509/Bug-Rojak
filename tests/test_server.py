@@ -36,6 +36,16 @@ def test_initial_state_and_agent(client):
     assert client.post("/api/reset").json()["api"] == response.json()["api"]
 
 
+def test_feature_map_for_connected_repository(client):
+    assert client.get("/api/state").json()["map"] == []
+
+    response = client.post("/api/games/sky/repo")
+    assert response.status_code == 200
+    feature_map = client.get("/api/state").json()["map"]
+    assert isinstance(feature_map, list)
+    assert any(entry["file"] == "startup.js" for entry in feature_map)
+
+
 @pytest.fixture
 def guard_client(client, monkeypatch):
     for name in ("BR_GUARD", "BR_GUARD_PER_AUTHOR", "BR_GUARD_WINDOW",
