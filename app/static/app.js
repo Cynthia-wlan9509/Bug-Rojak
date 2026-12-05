@@ -27,14 +27,14 @@
   const plural = n => n === 1 ? "" : "s";
   const reportCount = n => L(`${n} report${plural(n)}`,`${n} 条报告`);
   const heading = title => html`<h1 className="h1">${title}</h1>`;
-  const intro = text => html`<div className="sub" style=${{marginTop:4}}>${text}</div>`;
+  const intro = () => null;
   const thumb = small => html`<div className="thumb" style=${small ? {width:40,height:40} : undefined}>IMG</div>`;
   const Line = (name, text, end, later=false) => html`
     <div className="row" style=${{alignItems:"center",flexWrap:"wrap",opacity:later ? .55 : undefined}}>
       <div className="g" style=${{flex:"1 1 260px"}}>
         <div style=${{fontWeight:600}}>${name}</div><div className="sub">${text}</div>
       </div>
-      ${later ? html`<${Tag}>${L("After the hackathon","比赛后再加")}<//>` : end}
+      ${later ? html`<${Tag}>${L("Coming soon","即将支持")}<//>` : end}
     </div>`;
 
   let S, G, page="inbox", chan="all", busy=null, runT0=0, runKey="run", tab=null;
@@ -399,7 +399,7 @@
           <ul style=${{margin:"4px 0 0",paddingLeft:18}}>${i.confWhy.slice(0,3).map((why,index)=>html`<li key=${index}>${why}</li>`)}</ul>
         </div>
       </div>`,pending ? html`<${Space} wrap>
-        <${Button} onClick=${()=>Message.info(L("Splitting a group is not in this preview.","拆分这一步预览里还没做。"))}>${L("Not the same","不是同一个")}<//>
+        <${Button} onClick=${()=>Message.info(L("Splitting a group is not available yet.","暂不支持拆分。"))}>${L("Not the same","不是同一个")}<//>
         ${mergeButton(L("Confirm merge","确认归并"))}
       <//>` : html`<${Tag} color="green">${L("Merged by you","你已确认归并")}<//>`);
     }
@@ -430,7 +430,6 @@
     const columns=[{title:L("Rule","规则"),dataIndex:"0",width:130},{title:L("What we saw","看到了什么"),dataIndex:"1"},
       {title:L("Points","分数"),dataIndex:"2",width:80,align:"right"}];
     return html`${action}
-      <div className="sub" style=${{marginBottom:10}}>${L("Graded the way security teams grade a vulnerability: fixed rules, every point has a reason.","定级方式和安全团队给漏洞定级一样：规则固定，每一分都有理由。")}</div>
       <div style=${{display:"flex",flexWrap:"wrap",alignItems:"center",gap:18}}>
         <span style=${{fontSize:42,fontWeight:650,lineHeight:1,color}}>${i.pri}</span>
         <div style=${{flex:"1 1 240px",maxWidth:440}}>
@@ -508,7 +507,6 @@
     const text=html`<b>${L(`The same mistake in ${n} more place${plural(n)}.`,`另外 ${n} 处有同样的错。`)}</b> ${L("Tick the ones to fix together.","勾选要一起修的。")}`;
     return html`
       ${Act(i.state===3 ? "ai" : "",text,run)}
-      <div className="sub" style=${{marginBottom:12}}>${L("Borrowed from security teams: once one bug is confirmed, hunt for its variants before the next player finds them.","从安全团队借来的做法：确认一个 bug 之后，抢在下一个玩家之前把它的同类找出来。")}</div>
       ${originBlock(i.code.origin,L("the confirmed bug","已确认的 bug"))}
       <div className="tree">${found.map(v=>{
         const finished=fixed(v);
@@ -791,7 +789,7 @@
         return Line(name,`${channel} · ${repo} · ${count}`,end);
       });
       lines.push(Line(L("Add a game","添加游戏"),L("Name it, say whether it is live or in beta, then connect its channel and its code.","起个名字，选已上线还是内测，再接它的渠道和代码。"),
-        html`<${Button} onClick=${()=>Message.info(L("Adding a third game is not in this preview.","预览里还不能加第三款游戏。"))}>${L("Add","添加")}<//>`));
+        html`<${Button} onClick=${()=>Message.info(L("Adding a game is not available yet.","暂不支持添加游戏。"))}>${L("Add","添加")}<//>`));
     } else if (page==="channels") {
       description=L("Where reports come in, and where replies go back.","报告从哪里来，回复发回哪里。");
       lines=[
@@ -875,11 +873,11 @@
     ];
     const accuracy=S.accuracy;
     const bars=accuracy && [
-      [L("When it groups reports by itself, how often is it right?","它自己归到一起的，有多少是对的？"),
+      [L("Merges it got right","自动归并的正确率"),
         L(`${accuracy.wrong} wrong merges`,accuracy.wrong ? `归错 ${accuracy.wrong} 对` : "没有归错"),accuracy.right,"rgb(var(--green-6))"],
-      [L("How much does it find without help?","不靠人，它能找回多少？"),
-        L("It asks a person about the rest instead of guessing","剩下的它不乱猜，交给人确认"),accuracy.alone,"rgb(var(--arcoblue-6))"],
-      [L("And after a person answers its questions?","人确认之后呢？"),
+      [L("Found without help","不靠人找回的"),
+        L("The rest goes to a person","其余交给人确认"),accuracy.alone,"rgb(var(--arcoblue-6))"],
+      [L("Found after a person confirms","人确认之后找回的"),
         L(`${accuracy.found} of ${accuracy.total} matching pairs`,`${accuracy.total} 对里找回 ${accuracy.found} 对`),accuracy.confirmed,"rgb(var(--green-6))"],
     ];
     return html`
@@ -894,7 +892,7 @@
           noDataElement=${empty(L("Nothing has been fixed yet.","还没有修好的问题。"))}/>
       </div>
       ${accuracy && html`<div className="plain">
-        <div className="sec">${L("Can you trust the grouping?","归组靠得住吗？")}</div>
+        <div className="sec">${L("Grouping accuracy","归组准确率")}</div>
         <div className="sub">${L(
           `Tested on ${accuracy.reports} real bug reports from an open-source game that people had already sorted by hand.`,
           `测试用的是一款开源游戏的 ${accuracy.reports} 条真实 bug 报告，事先有人工分好的答案。`)}</div>
