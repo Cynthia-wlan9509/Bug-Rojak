@@ -52,6 +52,19 @@
   const replyIssues = () => issues().filter(i=>i.state>=1 && i.reports.length);
   const replyDrafts = i => i.reports.filter((_,player)=>!i.sent[`${player}-${replyStage(i)}`]).length;
   const newFeedback = i => i.followup && !i.followup.handled;
+  const fixedBy = name => {
+    if (name==="A person") return L("A person","人");
+    const linked="Codex, together with ";
+    return name?.startsWith(linked) ? L(name,`Codex，和 ${name.slice(linked.length)}一起`) : name;
+  };
+  const workingLabel = n => L(`Codex working… ${n}s`,`Codex 正在修… ${n} 秒`);
+  const variantIssue = v => S.issues.find(i=>i.id===v.issue);
+  const selectedVariants = i => i.ahead==="done" ? i.code.variants.filter(v=>{
+    if (!v.on) return false;
+    const linked=variantIssue(v);
+    return linked && linked.id!==i.id && ((linked.state<5 && !person(linked)) ||
+      i.fix?.diff?.some(line=>line.k==="file" && line.t===v.file));
+  }) : [];
 
   function readHash() {
     const [name, query] = location.hash.slice(1).split("?");
@@ -477,12 +490,12 @@
     if (person(i)) return empty(L("Not used: this issue went to an engineer.","没用到：这个问题交给工程师了。"));
     if (i.state<3 || !i.code.origin) return NotYet();
     const found=i.ahead==="done" ? i.code.variants : [];
-    const fixed=v=>S.issues.some(issue=>issue.id===v.issue && issue.state===5);
-    const places=1+found.filter(v=>v.on && !fixed(v)).length;
+    const fixed=v=>variantIssue(v)?.state===5;
+    const places=1+selectedVariants(i).length;
     const path=issuePath(i,"fix");
     const run=i.state===3 && html`<${Button} type="primary" ...${actionState(path)}
       loading=${Boolean(i.working || busy?.path===path)} onClick=${()=>call(path,null,null,force)}>
-      ${i.working ? L(`Codex working… ${i.working}s`,`Codex 正在修… ${i.working} 秒`)
+      ${i.working ? workingLabel(i.working)
         : L(`Run Codex fix · ${places} place${plural(places)}`,`让 Codex 修 · ${places} 处`)}
     <//>`;
     if (!found.length) {
@@ -511,6 +524,53 @@
           </div>${Code(v.lines,"var")}
         </div>`;
       })}</div>`;
+  }
+
+  function fixView(i, force) {
+    const action=(name,type,label)=>{
+      const path=issuePath(i,name);
+      return html`<${Button} type=${type} ...${actionState(path)} onClick=${()=>call(path,null,null,force)}>${label}<//>`;
+    };
+    const openReplies=html`<${Button} onClick=${()=>{
+      current().rsel=i.id;
+      rplayer="0";
+      go("replies");
+    }}>${L("Open replies","去看回复")}<//>`;
+    const ready=L("The last reply is ready to send.","最后一条回复可以发了。");
+    if (person(i)) {
+      if (i.state<4) return NotYet();
+      const result=i.state===4
+        ? Act("you",html`<b>${L("With an engineer.","工程师处理中。")}</b> ${L("When the fix is live, mark it here and the players are told.","修好上线后在这里标记，玩家会收到通知。")}`,
+          action("mark-fixed","primary",L("Mark as fixed","标记已修好")))
+        : Act("ok",html`<b>${L("Fixed by an engineer.","工程师已修好。")}</b> ${ready}`,openReplies);
+      return html`${result}
+        <div className="sec" style=${{marginTop:0}}>${L("Hand-off note","交接单")}</div>
+        <div className="note">${i.handoff}</div>
+        <${Button} size="small" style=${{marginTop:10}} onClick=${async()=>{
+          try {
+            await navigator.clipboard.writeText(i.handoff);
+            Message.success(L("Copied","已复制"));
+          } catch (error) {
+            Message.error(error.message);
+          }
+        }}>${L("Copy","复制")}<//>`;
+    }
+    if (i.state<4) return i.working ? empty(workingLabel(i.working)) : NotYet();
+    if (!i.fix) return NotYet();
+    const spots=i.state===5 ? i.fixed || [] : [i.code.origin,...selectedVariants(i)].filter(Boolean);
+    const n=spots.length, reports=i.reports.length>0;
+    const result=i.state===4
+      ? Act("you",html`<b>${L("Your decision.","你来决定。")}</b> ${L(
+        `Codex changed ${n} file${plural(n)} on its own branch. Nothing ships until you approve.`,
+        `Codex 在自己的分支上改了 ${n} 个文件。你批准之前什么都不会发布。`)}`,
+        html`<${Space} wrap>${action("reject",undefined,L("Reject","驳回"))}${action("approve","primary",L("Approve fix","批准修复"))}<//>`)
+      : Act("ok",html`<b>${L(`Fixed by ${i.fixedBy}.`,`已修好：${fixedBy(i.fixedBy)}。`)}</b>${reports ? " "+ready : ""}`,reports && openReplies);
+    const files=[...new Set(spots.map(spot=>spot.file))];
+    return html`${result}
+      <div>${i.fix.summary}${n>1 ? L(` Same change in all ${n} places.`,`${n} 处是同样的改法。`) : ""}</div>
+      <${Space} wrap style=${{margin:"8px 0"}}>${files.map(file=>html`<${Tag} key=${file} bordered>${file}<//>`)}<//>
+      <div className="sub">${L(`Branch ${i.fix.branch} · a copy of the repository · no network`,`分支 ${i.fix.branch} · 仓库副本 · 不联网`)}</div>
+      ${Code(i.fix.diff || [],"diff")}`;
   }
 
   function issuesPage(force) {
@@ -561,7 +621,7 @@
               status=${index<i.state ? "finish" : index===i.state ? "process" : "wait"}
               style=${index===step ? {fontWeight:650} : undefined}/>`)}
           <//></div></div>
-        </div><div className="body">${[reportsView,priorityView,codeView,lookAheadView,NotYet][step](i,force)}</div></div>
+        </div><div className="body">${[reportsView,priorityView,codeView,lookAheadView,fixView][step](i,force)}</div></div>
       </div>`;
   }
 
@@ -790,6 +850,60 @@
       </div>`}`;
   }
 
+  function summaryPage(force) {
+    const all=issues(), fixed=all.filter(i=>i.state===5);
+    const told=i=>i.reports.filter((_,player)=>i.sent[`${player}-3`]).length;
+    const stats=[
+      [L("Reports received","收到的报告"),S.reports.length],
+      [L("Issues","问题"),all.length],
+      [L("Fixed","已修好"),fixed.length,"rgb(var(--green-6))"],
+      [L("Players told it is fixed","已通知修好的玩家"),fixed.reduce((count,i)=>count+told(i),0)],
+      [L("Bugs found before any player","抢在玩家前面找到的"),all.filter(i=>i.found).length,"rgb(var(--purple-6))"],
+    ];
+    const columns=[
+      {title:L("Issue","问题"),render:(_,i)=>html`<${Space}>${Pri(i.pri)}
+        <${arco.Link} onClick=${()=>{current().sel=i.id;current().filter="all";tab=null;go("issues");force();}}>${i.title}<//>
+      <//>`},
+      {title:L("Reports","报告"),width:90,render:(_,i)=>i.reports.length || "—"},
+      {title:L("Fixed by","谁修的"),width:210,render:(_,i)=>fixedBy(i.fixedBy) || "—"},
+      {title:L("How it was found","怎么发现的"),width:190,render:(_,i)=>i.found
+        ? html`<${Tag} color="purple">${L(`Look-ahead from ${i.found}`,`举一反三，来自 ${i.found}`)}<//>`
+        : L("Player reports","玩家报告")},
+      {title:L("Players told","通知玩家"),width:120,render:(_,i)=>i.reports.length ? `${told(i)} / ${i.reports.length}` : "—"},
+    ];
+    const accuracy=S.accuracy;
+    const bars=accuracy && [
+      [L("When it groups reports by itself, how often is it right?","它自己归到一起的，有多少是对的？"),
+        L(`${accuracy.wrong} wrong merges`,accuracy.wrong ? `归错 ${accuracy.wrong} 对` : "没有归错"),accuracy.right,"rgb(var(--green-6))"],
+      [L("How much does it find without help?","不靠人，它能找回多少？"),
+        L("It asks a person about the rest instead of guessing","剩下的它不乱猜，交给人确认"),accuracy.alone,"rgb(var(--arcoblue-6))"],
+      [L("And after a person answers its questions?","人确认之后呢？"),
+        L(`${accuracy.found} of ${accuracy.total} matching pairs`,`${accuracy.total} 对里找回 ${accuracy.found} 对`),accuracy.confirmed,"rgb(var(--green-6))"],
+    ];
+    return html`
+      ${heading(L("Summary","汇总"))}
+      ${intro(L("What has been dealt with so far, and how far the product can be trusted.","到现在处理了什么，以及这个产品有多可信。"))}
+      <div className="band">${stats.map(([label,value,color])=>html`<div key=${label}>
+        <${Statistic} title=${label} value=${value} styleValue=${color ? {color} : undefined}/>
+      </div>`)}</div>
+      <div className="sec" style=${{marginTop:8}}>${L("Dealt with","已处理")}</div>
+      <div className="pane grow" style=${{padding:"6px 0"}}>
+        <${Table} size="small" pagination=${false} rowKey="id" scroll=${{x:760}} data=${fixed} columns=${columns}
+          noDataElement=${empty(L("Nothing has been fixed yet.","还没有修好的问题。"))}/>
+      </div>
+      ${accuracy && html`<div className="plain">
+        <div className="sec">${L("Can you trust the grouping?","归组靠得住吗？")}</div>
+        <div className="sub">${L(
+          `Tested on ${accuracy.reports} real bug reports from an open-source game that people had already sorted by hand.`,
+          `测试用的是一款开源游戏的 ${accuracy.reports} 条真实 bug 报告，事先有人工分好的答案。`)}</div>
+        ${bars.map(([question,note,percent,color])=>html`<div className="bar3" key=${question}>
+          <div>${question}<div className="sub">${note}</div></div>
+          <${Progress} percent=${percent} color=${color} showText=${false}/><b style=${{textAlign:"right"}}>${percent}%</b>
+        </div>`)}
+      </div>`}
+    `;
+  }
+
   function App() {
     const [,force]=React.useReducer(x=>x+1,0);
     const ticking = S && isBusy();
@@ -818,7 +932,7 @@
     const collapsed=window.innerWidth<1180;
     const fill=["issues","replies","summary"].includes(page) || (page==="inbox" && G.ran);
     const content=page==="inbox" ? inbox(force) : page==="issues" ? issuesPage(force)
-      : page==="replies" ? repliesPage(force) : page==="summary" ? [heading(L(...pages[page])),NotYet()] : setup(force);
+      : page==="replies" ? repliesPage(force) : page==="summary" ? summaryPage(force) : setup(force);
     return html`<${Layout} className="shell" hasSider>
       <${Layout.Sider} className="sider" width=${sideW || 224} collapsed=${collapsed} collapsedWidth=${60}>
         <div className=${collapsed ? "brand collapsed" : "brand"}><span className="mark"><i/><i/><i/><i/></span>${!collapsed && "Bug Rojak"}</div>
