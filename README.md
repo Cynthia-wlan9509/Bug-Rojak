@@ -47,4 +47,6 @@ On Windows with Python 3.12, create `.venv` and install `requirements.txt` into 
 
 ## Where This Goes
 
+Nothing in the loop is specific to games. A workspace is a channel where users write and a repository where the code lives. The same steps apply to a mobile app with store reviews, a SaaS product with a support inbox, or firmware with field reports: read every report in its own language, group them into issues, grade them, find the line, look ahead for the same mistake, let Codex propose the fix, let a person approve it, and tell each user in their own language. Today the product ships with two demo games and Discord; the channel and the repository are the only parts that change.
+
 Today it reads Discord and fixes games. The same loop works anywhere users report problems in their own words: app stores, support inboxes, community chats. Next: more channels, and a look-ahead that learns each team's past bugs.
