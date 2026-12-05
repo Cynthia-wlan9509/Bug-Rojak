@@ -611,17 +611,17 @@
           ${!shown.length && html`<div style=${{padding:24}}>${empty(L("No issue at this level.","这个等级没有问题。"))}</div>`}
         </div>
         ${grip(false,force)}
-        <div className="pane"><div className="dt">
+        <div className="pane"><div className="dt" key=${"dt:"+i.id}>
           <h2>${Pri(i.pri)}${i.title}</h2>
           <div className="sub" style=${{margin:"8px 0 16px",display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}}>
             ${Rt(i)}<span>${i.manual ? L("Handed to an engineer by you.","你把它交给了工程师。") : i.routeWhy}</span>
           </div>
-          <div className="steps"><div><${Steps} size="small" current=${step+1} onChange=${value=>{tab=value-1;force();}}>
+          <div className="steps"><div><${Steps} size="small" current=${step+1} onChange=${value=>{document.body.style.setProperty("--dir",value-1<step?-1:1);tab=value-1;force();}}>
             ${names.map((name,index)=>html`<${Steps.Step} key=${index} title=${name}
               status=${index<i.state ? "finish" : index===i.state ? "process" : "wait"}
               style=${index===step ? {fontWeight:650} : undefined}/>`)}
           <//></div></div>
-        </div><div className="body">${[reportsView,priorityView,codeView,lookAheadView,fixView][step](i,force)}</div></div>
+        </div><div className="body" key=${i.id+":"+step}>${[reportsView,priorityView,codeView,lookAheadView,fixView][step](i,force)}</div></div>
       </div>`;
   }
 
@@ -735,7 +735,7 @@
         <div className="pane">${group(toSend,false)}${group(allSent,true)}</div>
         ${grip(false,force)}
         <div className="pane">
-          <div className="dt">
+          <div className="dt" key=${"dt:"+i.id}>
             <h2>${Pri(i.pri)}${i.title}</h2>
             <div style=${{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"12px 16px",margin:"14px 0 4px"}}>
               <div className="steps" style=${{flex:"1 1 420px"}}><div style=${{minWidth:400,maxWidth:520}}>
@@ -748,7 +748,7 @@
                 ${L(`Send all ${draftCount} draft${plural(draftCount)}`,`把 ${draftCount} 条草稿全部发出`)}
               <//>`}
             </div>
-            <${Tabs} activeTab=${String(player)} onChange=${value=>{rplayer=value;force();}}>
+            <${Tabs} activeTab=${String(player)} onChange=${value=>{document.body.style.setProperty("--dir",Number(value)<Number(player)?-1:1);rplayer=value;force();}}>
               ${i.reports.map((r,index)=>{
                 const label=`${r.lang} · ${playerLabel(index+1)}`;
                 const dot=playerNeedsReply(i,index) && html`<${Badge} key="dot" dot count=${1} dotStyle=${{background:"rgb(var(--magenta-6))"}}/>`;
@@ -756,7 +756,7 @@
               })}
             <//>
           </div>
-          <div className="body" style=${{paddingTop:4}}>
+          <div className="body" key=${i.id+":"+player} style=${{paddingTop:4}}>
             <div className="msg">
               <div className="hd"><span className="g">${playerLabel(player+1)} · Discord ${report.chan}</span>${Lg(report.lang)}</div>
               <div>${report.text}</div><div className="sub">${report.en}</div>
@@ -940,7 +940,7 @@
       <//>
       <div className="main">
         ${!collapsed && grip(true,force)}${topBar(force)}${waitBar()}
-        <div className=${fill ? "page fill" : "page"}><div className="wrap">${content}</div></div>
+        <div className=${fill ? "page fill" : "page"}><div className="wrap" key=${S.cur+":"+page}>${content}</div></div>
       </div>
     <//>`;
   }

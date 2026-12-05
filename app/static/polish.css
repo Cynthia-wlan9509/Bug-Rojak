@@ -1,0 +1,49 @@
+/* state changes */
+.it{transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease,transform .16s ease}
+.it:hover{transform:translateY(-1px)}
+.it.on:hover{transform:none}
+.sider .arco-menu-item{transition:background-color .18s ease,color .18s ease}
+.arco-btn{transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .08s ease}
+.arco-btn:not(.arco-btn-disabled):active{transform:scale(.97)}
+
+/* entrances */
+@keyframes br-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes br-fade{from{opacity:0}to{opacity:1}}
+@keyframes br-drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes br-pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes br-slide{from{opacity:0;transform:translateX(calc(var(--dir,1)*22px))}to{opacity:1;transform:none}}
+.wrap{animation:br-rise .24s cubic-bezier(.2,.8,.2,1) both}
+.dt{animation:br-rise .22s cubic-bezier(.2,.8,.2,1) both}
+.body{animation:br-slide .26s cubic-bezier(.2,.8,.2,1) both}
+.it{animation:br-rise .26s cubic-bezier(.2,.8,.2,1) both}
+.it:nth-child(2){animation-delay:.03s}
+.it:nth-child(3){animation-delay:.06s}
+.it:nth-child(4){animation-delay:.09s}
+.it:nth-child(5){animation-delay:.12s}
+.it:nth-child(6){animation-delay:.15s}
+.it:nth-child(n+7){animation-delay:.18s}
+.msg{animation:br-rise .24s cubic-bezier(.2,.8,.2,1) both}
+.act{animation:br-fade .25s ease both}
+.wait{animation:br-drop .2s ease both}
+.num.ok,.done{animation:br-pop .3s ease both}
+.arco-tabs-header-ink{transition:left .26s cubic-bezier(.2,.8,.2,1),width .26s cubic-bezier(.2,.8,.2,1)!important}
+
+/* count badge: soft pink instead of solid */
+.arco-badge-number{background:rgb(var(--magenta-1))!important;color:rgb(var(--magenta-6))!important;box-shadow:none!important;font-weight:650}
+
+/* dot on a tab title sits after the text */
+.arco-tabs-header-title .arco-badge{display:inline-flex;align-items:center;margin-left:7px;vertical-align:middle;line-height:1}
+.arco-tabs-header-title .arco-badge .arco-badge-dot{position:static!important;transform:none!important;width:6px;height:6px;box-shadow:none}
+
+/* selected item in the side menu gets a bar in front */
+.sider .arco-menu-item{position:relative}
+.sider .arco-menu-item.arco-menu-selected::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:rgb(var(--arcoblue-6))}
+.sider .arco-menu-item:focus-visible{box-shadow:none!important;outline:none!important}
+
+/* logo */
+.mark{display:block;width:30px;height:30px;background:url(logo.png) center/contain no-repeat}
+.mark i{display:none}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
