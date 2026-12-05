@@ -1,0 +1,68 @@
+{
+  "issues": [
+    {
+      "title": "Paid for gems but nothing arrived",
+      "reports": [
+        "R01",
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "pri": "P0",
+      "route": "person"
+    },
+    {
+      "title": "Game stays on a black screen after the logo",
+      "reports": [
+        "R06",
+        "R07",
+        "R08",
+        "R09",
+        "R10"
+      ],
+      "pri": "P1",
+      "route": "codex"
+    },
+    {
+      "title": "Battle screen goes black when a match starts",
+      "reports": [
+        "R11"
+      ],
+      "pri": "P1",
+      "route": "codex"
+    },
+    {
+      "title": "Daily reward timer resets after reopening the game",
+      "reports": [
+        "R12",
+        "R13",
+        "R14"
+      ],
+      "pri": "P2",
+      "route": "codex"
+    },
+    {
+      "title": "Settings label is cut off in Thai",
+      "reports": [
+        "R15",
+        "R16"
+      ],
+      "pri": "P3",
+      "route": "codex"
+    },
+    {
+      "title": "Guild hall may go black on entry",
+      "reports": [],
+      "pri": "P2",
+      "route": "codex"
+    }
+  ],
+  "look_ahead": {
+    "from": "startup.js",
+    "found": [
+      "battle.js",
+      "guild.js"
+    ]
+  }
+}

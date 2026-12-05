@@ -1,0 +1,22 @@
+{
+  "issues": [
+    {
+      "title": "Car falls through the bridge on the Canyon track",
+      "reports": [
+        "F01",
+        "F02",
+        "F03"
+      ],
+      "pri": "P1",
+      "route": "codex"
+    },
+    {
+      "title": "Lap timer overlaps the minimap",
+      "reports": [
+        "F04"
+      ],
+      "pri": "P3",
+      "route": "codex"
+    }
+  ]
+}
