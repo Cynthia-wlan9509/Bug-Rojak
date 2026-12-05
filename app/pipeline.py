@@ -1,8 +1,33 @@
 import json
+from decimal import Decimal
+from itertools import count
 
-from app import extract, link, notify, triage
+from app import extract, guard, link, notify, triage
 from app.connectors import discord
 from app.schema import GameState, Report
+
+
+def _message_order(report: Report) -> tuple[bool, Decimal | int]:
+    if report.msg and report.msg.isdecimal():
+        return False, Decimal(report.msg)
+    return True, 0
+
+
+def _available_id(report: Report, used: set[str]) -> str:
+    if report.id not in used:
+        return report.id
+    msg = report.msg or ""
+    for length in range(5, len(msg) + 1):
+        candidate = f"D{msg[-length:]}"
+        if candidate not in used:
+            return candidate
+    base = f"D{msg}" if msg else report.id
+    if base not in used:
+        return base
+    for suffix in count(2):
+        candidate = f"{base}-{suffix}"
+        if candidate not in used:
+            return candidate
 
 
 def import_reports(gs: GameState) -> int:
@@ -10,23 +35,42 @@ def import_reports(gs: GameState) -> int:
     path = extract.DATA / gs.id / "reports.json"
     rows = json.loads(path.read_text(encoding="utf-8"))
     local_ids = {report.id for report in gs.reports}
-    messages = {report.msg for report in gs.reports if report.msg}
     additions = []
     for row in rows:
         if row["id"] not in local_ids:
             report = Report.model_validate({**row, "text": row.get("text") or extract.SCREENSHOT_ONLY})
             additions.append(report)
             local_ids.add(report.id)
-    for report in discord.fetch_new(gs.chan):
+    staged = gs.model_copy(update={"reports": gs.reports + additions, "held": gs.held.copy()})
+    used_ids = local_ids | {report.id for report in staged.held}
+    messages = {report.msg for report in (*staged.reports, *staged.held) if report.msg}
+    settings = guard.limits()
+    for report in sorted(discord.fetch_new(gs.chan), key=_message_order):
         if report.msg and report.msg in messages:
             continue
         if report.msg:
             messages.add(report.msg)
-        additions.append(report.model_copy(update={"text": report.text or extract.SCREENSHOT_ONLY}))
+        report = report.model_copy(update={
+            "id": _available_id(report, used_ids),
+            "text": report.text or extract.SCREENSHOT_ONLY,
+        })
+        used_ids.add(report.id)
+        if settings["on"] and report.msg:
+            report.text, _ = guard.redact(report.text)
+            max_chars = settings["max_chars"]
+            if len(report.text) > max_chars:
+                report.text = report.text[:max_chars] + " …"
+            report.held = guard.screen(report, staged)
+            if report.held:
+                staged.held.append(report)
+                continue
+        staged.reports.append(report)
 
-    gs.reports.extend(additions)
+    added = len(staged.reports) - len(gs.reports)
+    gs.reports.extend(staged.reports[len(gs.reports):])
+    gs.held.extend(staged.held[len(gs.held):])
     gs.imported = True
-    return len(additions)
+    return added
 
 
 def _reply_templates(gs, reports):
