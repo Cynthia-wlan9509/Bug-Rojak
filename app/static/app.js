@@ -76,6 +76,35 @@
   const heading = title => html`<h1 className="h1">${title}</h1>`;
   const intro = () => null;
   const thumb = small => html`<div className="thumb" style=${small ? {width:40,height:40} : undefined}>IMG</div>`;
+  const mapTree = entries => {
+    const root={dirs:{},files:[]};
+    entries.forEach(entry=>{
+      const parts=entry.file.split("/"), name=parts.pop();
+      let node=root;
+      parts.forEach(part=>{node=node.dirs[part] || (node.dirs[part]={dirs:{},files:[]});});
+      node.files.push({...entry,name});
+    });
+    return root;
+  };
+  const mapKinds={js:"gold",jsx:"gold",ts:"arcoblue",tsx:"arcoblue",py:"green",css:"cyan",html:"orangered"};
+  const mapNode = (node, hits, open) => html`<ul className="ft">
+    ${Object.entries(node.dirs).map(([name,dir])=>html`<li key=${"dir:"+name}>
+      <div className="fn"><code className="fd">${name}/</code></div>${mapNode(dir,hits,open)}
+    </li>`)}
+    ${node.files.map(({file,name,about,symbols,lines})=>html`<li key=${name}>
+      <div className="fn">
+        <i className="fk" style=${{background:`rgb(var(--${mapKinds[name.split(".").pop()] || "gray"}-5))`}}/>
+        <code>${name}</code>
+        ${(hits[file] || []).map(issue=>html`<${Tag} key=${issue.id} size="small" color=${priColors[issue.pri]}
+          title=${issue.title} style=${{cursor:"pointer",fontWeight:650}} onClick=${()=>open(issue)}>${issue.pri} · ${issue.id}<//>`)}
+        <span className="sub g">${about}</span>
+        <span className="sub">${L(`${lines} lines`,`${lines} 行`)}</span>
+      </div>
+      ${symbols.length>0 && html`<ul className="ft"><li>
+        <div className="fn">${symbols.map(symbol=>html`<code className="fx" key=${symbol}>${symbol}</code>`)}</div>
+      </li></ul>`}
+    </li>`)}
+  </ul>`;
   const Line = (name, text, end, later=false) => html`
     <div className="row" style=${{alignItems:"center",flexWrap:"wrap",opacity:later ? .55 : undefined}}>
       <div className="g" style=${{flex:"1 1 260px"}}>
@@ -944,10 +973,19 @@
         <div className="sec">${L("Feature map","功能地图")}</div>
         <div className="sub">${L("How a player's words find their way to a file. Built from the code itself: no tokens spent.",
           "玩家说的话怎么找到对应的文件。直接从代码里读出来，不花额度。")}</div>
-        <div className="pane" style=${{padding:"4px 20px",marginTop:14}}>
-          ${S.map.map(({file,about,symbols,lines})=>Line(file,
-            about || symbols.join(" · ") || L("No functions found","没找到函数"),
-            html`<span className="sub">${L(`${lines} lines`,`${lines} 行`)}</span>`))}
+        <div className="pane" style=${{padding:"16px 20px",marginTop:14}}>
+          <div className="fn"><code className="fr">${G.repo}</code>
+            <span className="sub g">${L(`${S.map.length} files · ${S.map.reduce((sum,entry)=>sum+entry.lines,0)} lines`,
+              `${S.map.length} 个文件 · ${S.map.reduce((sum,entry)=>sum+entry.lines,0)} 行`)}</span>
+            <span className="sub">${L("A tag marks the file where an issue was found. Click it to open the issue.",
+              "标签标出问题落在哪个文件，点一下打开那个问题。")}</span></div>
+          ${mapNode(mapTree(S.map),
+            S.issues.reduce((hits,issue)=>{
+              const file=issue.code?.origin?.file;
+              if (file) (hits[file] || (hits[file]=[])).push(issue);
+              return hits;
+            },{}),
+            issue=>{current().sel=issue.id;current().filter="all";tab=null;go("issues");force();})}
         </div>`}
       ${!G.ran && html`<div style=${{marginTop:14}}>
         <${Button} onClick=${()=>go("inbox")}>${L("← Back to Start here","← 回到“从这里开始”")}<//>
