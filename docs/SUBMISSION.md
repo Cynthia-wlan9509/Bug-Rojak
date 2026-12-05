@@ -37,6 +37,10 @@ flowchart LR
     R --> D
 ```
 
+- Player text is untrusted input. Every Discord message passes a rule-based gate before any agent reads it. Noise, repeats, floods and messages that try to instruct the AI are held back, and a person can release any of them. Attachments are never read.
+- The agent that edits code never reads a player's own words. It gets the issue title as fenced data and the listed files, may change only those files on its own branch, and a person approves the diff.
+- Card numbers and email addresses are removed before a message is stored or sent to the agent.
+
 ### Who Decides What
 
 | Action | Decided by | The product never |
@@ -44,6 +48,7 @@ flowchart LR
 | Merge reports | A reviewer resolves uncertain matches (Gate 1). | Treats a flagged low-confidence merge as confirmed. |
 | Approve a Codex fix | A reviewer approves or rejects the diff (Gate 2). | Merges the fix without approval or changes the original repository directory. |
 | Send a reply | An operator reviews the draft and chooses to send it (Gate 3). | Sends a draft on its own. |
+| Release a held message | A person | Lets held text reach the agent on its own |
 | Handle a money-related issue | Priority rules lock it to P0. An engineer handles the fix and any refund decision. | Runs a Codex fix for a money-related issue. |
 
 Codex writes only to a repair branch in a local copy. Approval merges into that copy. If source lookup finds no match, the product stops code work on that issue.
