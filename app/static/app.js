@@ -1,5 +1,5 @@
 (() => {
-  const {Layout,Menu,Badge,Tag,Button,Tabs,Steps,Statistic,Progress,Checkbox,Input,Radio,Switch,Space,Table,Empty,Message,Select}=arco;
+  const {Layout,Menu,Badge,Tag,Button,Tabs,Steps,Statistic,Progress,Checkbox,Input,Radio,Space,Table,Empty,Message,Select}=arco;
   const html=htm.bind(React.createElement);
   let lang="en";
   const L=(en,zh)=>lang==="en"?en:zh;
@@ -933,8 +933,8 @@
         Line(G.repo,G.code ? L(`${G.files} files indexed · read-only`,`已索引 ${G.files} 个文件 · 只读`)
           : L("A folder on this computer or a GitHub repository. Read-only.","这台电脑上的文件夹或一个 GitHub 仓库。只读。"),
           G.code ? OK() : connect("repo",L("Repository connected.","代码仓库已接入。"))),
-        G.code && Line(L("Find in code","找代码"),L("Let the agent search this repository for the line behind a confirmed issue","让 agent 在仓库里找已确认问题背后的那一行"),html`<${Switch} defaultChecked/>`),
-        G.code && Line(L("Recommend a look-ahead","建议举一反三"),L("The agent suggests it; a person decides each time","agent 给建议，每次由人决定"),html`<${Switch} defaultChecked/>`),
+        G.code && Line(L("Find in code","找代码"),L("Let the agent search this repository for the line behind a confirmed issue","让 agent 在仓库里找已确认问题背后的那一行"),html`<${Tag} color="green">${L("On","已开启")}<//>`),
+        G.code && Line(L("Recommend a look-ahead","建议举一反三"),L("The agent suggests it; a person decides each time","agent 给建议，每次由人决定"),html`<${Tag} color="green">${L("On","已开启")}<//>`),
         G.code && Line(L("Codex fixes","Codex 修复"),L("On its own branch, in a copy of the repository, without network. Nothing is merged until a person approves.","在它自己的分支、仓库副本里干，不联网。人批准之前什么都不合并。"),html`<${Tag} color="purple">Codex<//>`),
       ];
     }

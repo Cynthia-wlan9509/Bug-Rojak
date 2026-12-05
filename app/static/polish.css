@@ -28,6 +28,8 @@
 .num.ok,.done{animation:br-pop .3s ease both}
 .arco-tabs-header-ink{transition:left .26s cubic-bezier(.2,.8,.2,1),width .26s cubic-bezier(.2,.8,.2,1)!important}
 
+/* sliding content must not add a scrollbar */
+@media (min-width:981px) and (min-height:641px){.split>.pane{overflow-x:hidden}}
 /* count badge: soft pink instead of solid */
 .arco-badge-number{background:rgb(var(--magenta-1))!important;color:rgb(var(--magenta-6))!important;box-shadow:none!important;font-weight:650}
 
