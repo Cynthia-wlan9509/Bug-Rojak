@@ -1,0 +1,120 @@
+[
+  {
+    "id": "R01",
+    "lang": "TH",
+    "text": "จ่ายเงินซื้อเพชรแล้ว แต่เพชรไม่เข้าเลยค่ะ",
+    "shot": "R01.png",
+    "chan": "#sky-island-bugs",
+    "mock_en": "Paid for gems but the gems never arrived."
+  },
+  {
+    "id": "R02",
+    "lang": "ZH",
+    "text": "充了 648，扣款成功，钻石没到账。",
+    "chan": "#sky-island-bugs",
+    "mock_en": "Topped up, the charge succeeded, no gems."
+  },
+  {
+    "id": "R03",
+    "lang": "MS",
+    "text": "Dah bayar tapi permata tak masuk.",
+    "chan": "#sky-island-bugs",
+    "mock_en": "Already paid but the gems did not come in."
+  },
+  {
+    "id": "R04",
+    "lang": "EN",
+    "text": "Charged twice for the gem pack and got nothing.",
+    "chan": "#sky-island-bugs",
+    "mock_en": "Charged twice for the gem pack and got nothing."
+  },
+  {
+    "id": "R05",
+    "lang": "TH",
+    "text": "",
+    "shot": "R05.png",
+    "chan": "#sky-island-bugs",
+    "mock_en": "Receipt shows the payment went through, gem balance unchanged, error code PAY-302."
+  },
+  {
+    "id": "R06",
+    "lang": "TH",
+    "text": "พอโลโก้หายไป หน้าจอก็ดำค้าง เข้าเกมไม่ได้เลย",
+    "shot": "R06.png",
+    "chan": "#sky-island-bugs",
+    "mock_en": "After the logo disappears the screen stays black. Cannot enter the game."
+  },
+  {
+    "id": "R07",
+    "lang": "MS",
+    "text": "Lepas logo hilang, skrin hitam sahaja. Dah cuba buka semula.",
+    "chan": "#sky-island-bugs",
+    "mock_en": "After the logo the screen is just black. Tried reopening."
+  },
+  {
+    "id": "R08",
+    "lang": "ZH",
+    "text": "更新后打开游戏，过了 Logo 就一直黑屏。",
+    "chan": "#sky-island-bugs",
+    "mock_en": "After the update, the game stays black once the logo is gone."
+  },
+  {
+    "id": "R09",
+    "lang": "EN",
+    "text": "The logo fades out and I just get a black screen.",
+    "chan": "#sky-island-bugs",
+    "mock_en": "The logo fades out and I just get a black screen."
+  },
+  {
+    "id": "R10",
+    "lang": "TH",
+    "text": "",
+    "shot": "R10.png",
+    "chan": "#sky-island-bugs",
+    "mock_en": "Black screen after the logo, the loading spinner is not moving."
+  },
+  {
+    "id": "R11",
+    "lang": "ZH",
+    "text": "匹配成功后进战斗就黑屏，只能强退。",
+    "chan": "#sky-island-bugs",
+    "mock_en": "After matching, the battle screen is black. Have to force quit."
+  },
+  {
+    "id": "R12",
+    "lang": "MS",
+    "text": "Ganjaran harian reset balik bila buka semula game.",
+    "chan": "#sky-island-bugs",
+    "mock_en": "The daily reward resets when I reopen the game."
+  },
+  {
+    "id": "R13",
+    "lang": "EN",
+    "text": "Daily reward countdown starts over every time I relaunch.",
+    "chan": "#sky-island-bugs",
+    "mock_en": "Daily reward countdown starts over every time I relaunch."
+  },
+  {
+    "id": "R14",
+    "lang": "MS",
+    "text": "Timer hadiah harian jadi 24 jam semula.",
+    "shot": "R14.png",
+    "chan": "#sky-island-bugs",
+    "mock_en": "The daily gift timer goes back to 24 hours."
+  },
+  {
+    "id": "R15",
+    "lang": "TH",
+    "text": "ตัวหนังสือในหน้าตั้งค่าโดนตัด อ่านไม่ครบ",
+    "shot": "R15.png",
+    "chan": "#sky-island-bugs",
+    "mock_en": "Text on the settings page is cut off and cannot be read in full."
+  },
+  {
+    "id": "R16",
+    "lang": "TH",
+    "text": "เมนูตั้งค่าภาษาไทยตัวอักษรล้นกรอบ",
+    "chan": "#sky-island-bugs",
+    "mock_en": "In the Thai settings menu the letters overflow the box."
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "sky",
+    "name": "Sky Island",
+    "stage": "Live",
+    "chan": "#sky-island-bugs",
+    "repo": "demo_game/sky-island"
+  },
+  {
+    "id": "forest",
+    "name": "Forest Rally",
+    "stage": "Beta",
+    "chan": "#forest-rally-bugs",
+    "repo": "demo_game/forest-rally"
+  }
+]

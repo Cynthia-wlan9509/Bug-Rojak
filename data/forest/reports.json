@@ -1,0 +1,32 @@
+[
+  {
+    "id": "F01",
+    "lang": "EN",
+    "text": "My car drops straight through the wooden bridge on Canyon.",
+    "shot": "F01.png",
+    "chan": "#forest-rally-bugs",
+    "mock_en": "My car drops straight through the wooden bridge on Canyon."
+  },
+  {
+    "id": "F02",
+    "lang": "MS",
+    "text": "Kereta jatuh tembus jambatan dalam trek Canyon.",
+    "chan": "#forest-rally-bugs",
+    "mock_en": "The car falls through the bridge on the Canyon track."
+  },
+  {
+    "id": "F03",
+    "lang": "ZH",
+    "text": "峡谷赛道那座木桥，车开上去直接掉下去了。",
+    "chan": "#forest-rally-bugs",
+    "mock_en": "On the Canyon track the car falls straight through the wooden bridge."
+  },
+  {
+    "id": "F04",
+    "lang": "TH",
+    "text": "ตัวจับเวลารอบทับกับแผนที่เล็ก มองไม่เห็นทาง",
+    "shot": "F04.png",
+    "chan": "#forest-rally-bugs",
+    "mock_en": "The lap timer sits on top of the minimap and hides the road."
+  }
+]
