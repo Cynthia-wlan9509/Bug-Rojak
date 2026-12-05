@@ -32,6 +32,8 @@ On Windows with Python 3.12, create `.venv` and install `requirements.txt` into 
 6. Run the Codex fix, review and approve the diff, then review and send replies.
 7. Post another startup black-screen report in a different language on Discord. Click **Import**. It joins the existing issue and keeps its progress.
 
+On the Repository page, paste a local folder path or a public GitHub URL to connect any code repository, and set `BR_REPO_LOCK=1` on public deployments to disable this option.
+
 ## Built with Codex
 
 - Four teammates developed in parallel with separate Codex chats and shared specs.

@@ -7,24 +7,50 @@ from app import llm
 from app.schema import CodeLine, CodeSpot, Issue
 
 
+SKIP_DIRS = {
+    "node_modules", "dist", "build", "out", "target", "vendor", "__pycache__",
+    "venv", "bin", "obj", "Library", "Temp", "Pods",
+}
+SKIP_FILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Cargo.lock", "poetry.lock", "uv.lock"}
+PROSE = {".md", ".rst", ".txt", ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".csv", ".svg", ".xml", ".html"}
+MAX_FILE_BYTES = 200_000
+MAX_FILES = 2000
+SYMBOLS = (
+    re.compile(r"\b(?:function|def|class|fn|fun|struct|interface|enum|trait)\s+([A-Za-z_][\w.:]*)"),
+    re.compile(r"\bfunc\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)"),
+    re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>"),
+    re.compile(
+        r"\b(?:public|private|protected|internal|static|override|virtual|abstract|async)\s+"
+        r"(?:[\w<>\[\],.?]+\s+)*([A-Za-z_]\w*)\s*\("
+    ),
+)
+
+
 def _source_files(repo_dir) -> dict[str, list[str]]:
     root = Path(repo_dir)
+    paths = []
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = [name for name in dirs if name not in SKIP_DIRS and not name.startswith(".")]
+        paths.extend(Path(folder) / name for name in names)
     files = {}
-    paths = sorted(root.rglob("*"), key=lambda p: (len(p.parts), p))
-    for path in paths:
+    for path in sorted(paths, key=lambda p: (len(p.parts), p)):
         if (
-            ".git" in path.relative_to(root).parts
+            path.name in SKIP_FILES
+            or path.name.startswith(".")
+            or path.name.endswith((".min.js", ".min.css", ".map"))
             or path.is_symlink()
             or not path.is_file()
-            or path.name in files
+            or path.stat().st_size > MAX_FILE_BYTES
         ):
             continue
         try:
             source = path.read_text(encoding="utf-8-sig")
-        except UnicodeError:
+        except (OSError, UnicodeError):
             continue
         if "\0" not in source:
-            files[path.name] = source.splitlines()
+            files[path.relative_to(root).as_posix()] = source.splitlines()
+        if len(files) == MAX_FILES:
+            break
     return files
 
 
@@ -39,17 +65,19 @@ def feature_map(repo_dir) -> list[dict]:
         about = ""
         symbols = []
         for line in source:
-            comment = re.match(r"(?://|#|/\*|\*)(.*)", line.strip())
+            comment = re.match(r"(?://|#|--|/\*|\*\s)(.*)", line.strip())
             if comment:
-                about = comment[1].removesuffix("*/").strip()[:80]
+                about = comment[1].removesuffix("*/").strip(" :!/*-=")[:80]
                 break
-        for line in source:
-            for name in re.findall(r"(?:function|def|class)\s+([A-Za-z_]\w*)", line):
-                if name not in symbols:
-                    symbols.append(name)
-                if len(symbols) == 6:
-                    break
-            if len(symbols) == 6:
+        if Path(file).suffix.lower() in PROSE:
+            about = ""
+        for line in [] if Path(file).suffix.lower() in PROSE else source:
+            for pattern in SYMBOLS:
+                for name in pattern.findall(line):
+                    name = name.rstrip(":.")
+                    if name and name not in symbols and len(symbols) < 8:
+                        symbols.append(name)
+            if len(symbols) == 8:
                 break
         entries.append({"file": file, "lines": len(source), "about": about, "symbols": symbols})
     return entries
