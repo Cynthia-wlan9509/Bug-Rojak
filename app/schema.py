@@ -14,6 +14,9 @@ class Report(BaseModel):
     mock_en: str | None = None
     msg: str | None = None
     our_msg: str | None = None
+    author: str = ""
+    held: str = ""
+    cleared: bool = False
 
 
 class CodeLine(BaseModel):
@@ -96,6 +99,7 @@ class GameState(BaseModel):
     error: str | None = None
     reports: list[Report] = Field(default_factory=list)
     issues: list[Issue] = Field(default_factory=list)
+    held: list[Report] = Field(default_factory=list)
     last_seen: str | None = None
     replies: dict[str, dict[str, str]] = Field(default_factory=dict)
 
