@@ -5,14 +5,15 @@ import shutil
 import stat
 import subprocess
 import unicodedata
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import RLock, Thread
 from time import monotonic
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import agentfix, codesearch, guard, llm, notify, pipeline, store, triage, variants
@@ -23,6 +24,7 @@ from app.schema import CodeSpot, State
 ROOT = Path(__file__).resolve().parents[1]
 lock = RLock()
 state: State
+STARTED_AT = monotonic()
 ETA = {
     "import": (3, 3), "run": (90, 25), "sort": (45, 15),
     "find-code": (20, 8), "look-ahead": (20, 8), "fix": (60, 60),
@@ -32,16 +34,56 @@ PRIVATE_REPORT_FIELDS = {"mock_en", "msg", "our_msg", "author", "held", "cleared
 followup_checked = {}
 fix_started = {}
 repo_maps = {}
+_rate_lock = RLock()
+_rate_hits: dict[tuple[str, str], deque[float]] = {}
 GITHUB = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
+SAFE_SHOT = re.compile(r"[A-Za-z0-9_.-]+\.png")
+
+
+def _rate_limit(name: str, default: int) -> int:
+    try:
+        value = int(os.getenv(name, ""))
+    except ValueError:
+        return default
+    return max(0, value)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip() or "unknown"
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    if real_ip:
+        return real_ip
+    return request.client.host if request.client else "unknown"
+
+
+def _check_rate_limit(ip: str, bucket: str, limit: int, window: float = 60.0) -> int:
+    if limit <= 0:
+        return 0
+    now = monotonic()
+    cutoff = now - window
+    with _rate_lock:
+        hits = _rate_hits.setdefault((ip, bucket), deque())
+        while hits and hits[0] <= cutoff:
+            hits.popleft()
+        if len(hits) >= limit:
+            retry_after = max(1, math.ceil(window - (now - hits[0])))
+            return retry_after
+        hits.append(now)
+    return 0
 
 
 @asynccontextmanager
 async def lifespan(app):
-    global state
+    global state, STARTED_AT
+    STARTED_AT = monotonic()
     state = store.load()
     followup_checked.clear()
     fix_started.clear()
     repo_maps.clear()
+    with _rate_lock:
+        _rate_hits.clear()
     llm.set_agent(state.agent, state.api_key, state.api_model)
     for game in state.games.values():
         game.running = 0
@@ -51,6 +93,55 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api/"):
+        ip = _client_ip(request)
+        total_limit = _rate_limit("BR_RATE_LIMIT", 180)
+        retry = _check_rate_limit(ip, "all", total_limit)
+        if not retry and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            write_limit = _rate_limit("BR_WRITE_RATE_LIMIT", 60)
+            retry = _check_rate_limit(ip, "write", write_limit)
+        if retry:
+            return JSONResponse(
+                {"detail": "Too many requests. Please slow down and try again shortly."},
+                status_code=429,
+                headers={"Retry-After": str(retry)},
+            )
+    return await call_next(request)
+
+
+@app.get("/health")
+def health():
+    state_dir = Path(os.getenv("BR_STATE", "state"))
+    try:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        writable = os.access(state_dir, os.W_OK)
+    except OSError:
+        writable = False
+    mode = "mock" if os.getenv("BR_MOCK") == "1" else "live"
+    return {
+        "status": "ok" if writable else "degraded",
+        "mode": mode,
+        "uptime_s": max(0, int(monotonic() - STARTED_AT)),
+        "games": len(state.games),
+        "state_writable": writable,
+        "repo_locked": os.getenv("BR_REPO_LOCK") == "1",
+    }
+
+
+@app.get("/api/shots/{game_id}/{shot_name}")
+def get_shot(game_id: str, shot_name: str):
+    if game_id not in state.games or not SAFE_SHOT.fullmatch(shot_name):
+        raise HTTPException(404, "Screenshot not found.")
+    shots_dir = (ROOT / "data" / game_id / "shots").resolve()
+    target = (shots_dir / shot_name).resolve()
+    if not target.is_relative_to(shots_dir) or not target.is_file():
+        raise HTTPException(404, "Screenshot not found.")
+    return FileResponse(target, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.exception_handler(RequestValidationError)

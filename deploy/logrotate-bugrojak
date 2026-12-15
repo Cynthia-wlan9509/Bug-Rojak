@@ -1,0 +1,9 @@
+/var/log/bugrojak/*.log /var/log/caddy/bugrojak-*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}
