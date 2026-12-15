@@ -11,6 +11,7 @@ import httpx
 
 
 _agent = (None, None, None)
+_api_base: str | None = None
 
 MOCK_TOPICS = [
     {
@@ -83,28 +84,56 @@ def mock_topic(text) -> dict | None:
     return best
 
 
-def set_agent(name, key=None, model=None):
+def set_agent(name, key=None, model=None, base_url=None):
     if name not in (None, "desktop", "api"):
         raise ValueError(f"Unknown agent: {name}")
-    global _agent
+    global _agent, _api_base
     _agent = (name, key, model)
+    _api_base = base_url.strip().rstrip("/") if isinstance(base_url, str) and base_url.strip() else None
 
 
 def is_mock() -> bool:
     return os.getenv("BR_MOCK") == "1" or _agent[0] is None
 
 
-def _api_settings(key, model):
+def _api_settings(key, model, base_url=None):
     key = key or os.getenv("OPENAI_API_KEY")
     model = model or os.getenv("BR_API_MODEL")
+    base = (base_url or _api_base or os.getenv("BR_API_BASE_URL") or "").strip().rstrip("/")
     if not key:
         raise RuntimeError("Missing OpenAI API key.")
     if not model:
         raise RuntimeError("Missing OpenAI API model.")
-    return key, model
+    return key, model, base
 
 
-def _api(prompt, images, key, model):
+def _api(prompt, images, key, model, base_url=""):
+    if base_url and "api.openai.com" not in base_url:
+        content = [{"type": "text", "text": prompt}]
+        for media_type, data in images:
+            encoded = base64.b64encode(data).decode("ascii")
+            content.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:{media_type};base64,{encoded}"},
+            })
+        endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
+        response = httpx.post(
+            endpoint,
+            headers={"Authorization": f"Bearer {key}"},
+            json={"model": model, "messages": [{"role": "user", "content": content if images else prompt}]},
+            timeout=180,
+        )
+        if response.status_code != 200:
+            try:
+                message = response.json()["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                message = response.text
+            raise RuntimeError(f"API returned {response.status_code}: {message}")
+        msg = response.json()["choices"][0]["message"]["content"]
+        if isinstance(msg, list):
+            return "".join(part.get("text", "") for part in msg if isinstance(part, dict))
+        return msg or ""
+
     content = [{"type": "input_text", "text": prompt}]
     for media_type, data in images:
         encoded = base64.b64encode(data).decode("ascii")
@@ -153,8 +182,8 @@ def _desktop(prompt, images):
 def check() -> None:
     name, key, model = _agent
     if name == "api" and os.getenv("BR_MOCK") != "1":
-        key, model = _api_settings(key, model)
-        _api("Reply with the single word OK.", [], key, model)
+        key, model, base = _api_settings(key, model)
+        _api("Reply with the single word OK.", [], key, model, base)
 
 
 def _ask(prompt, images, *, parse_json=False):
@@ -162,8 +191,9 @@ def _ask(prompt, images, *, parse_json=False):
     if name is None or os.getenv("BR_MOCK") == "1":
         raise RuntimeError("The mock agent does not accept prompts.")
 
+    base = ""
     if name == "api":
-        key, model = _api_settings(key, model)
+        key, model, base = _api_settings(key, model)
     else:
         model = None
 
@@ -172,7 +202,7 @@ def _ask(prompt, images, *, parse_json=False):
         for image in images
     ]
     signature = [
-        name, model, prompt,
+        name, model, base, prompt,
         [(mime, hashlib.sha256(data).hexdigest()) for mime, data in image_data],
     ]
     digest = hashlib.sha256(json.dumps(signature).encode("utf-8")).hexdigest()
@@ -187,7 +217,7 @@ def _ask(prompt, images, *, parse_json=False):
     attempts = 2 if parse_json else 1
     for attempt in range(attempts):
         if name == "api":
-            answer = _api(prompt, image_data, key, model)
+            answer = _api(prompt, image_data, key, model, base)
         else:
             answer = _desktop(prompt, images)
         try:

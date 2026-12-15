@@ -43,7 +43,7 @@ def reset() -> State:
     with _lock:
         old = load()
         state = _empty_state()
-        for field in ("accuracy", "api_key", "api_model", "took", "took_for"):
+        for field in ("accuracy", "api_key", "api_model", "api_base", "took", "took_for"):
             setattr(state, field, getattr(old, field))
         save(state)
         return state

@@ -1,0 +1,49 @@
+# Bug Rojak Public Demo (BR_MOCK=1, zero API spend, rate-limited)
+bugrojak.150-109-71-111.sslip.io {
+	log {
+		output file /var/log/caddy/bugrojak-demo-access.log
+		format json
+	}
+
+	request_body {
+		max_size 2MB
+	}
+
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Content-Type-Options "nosniff"
+	}
+}
+
+# Bug Rojak Real Mode (Basic Auth protected, private API keys in .env.live)
+bugrojak-live.150-109-71-111.sslip.io {
+	log {
+		output file /var/log/caddy/bugrojak-live-access.log
+		format json
+	}
+
+	request_body {
+		max_size 5MB
+	}
+
+	basic_auth {
+		import /etc/caddy/bugrojak-live-user.caddy
+	}
+
+	reverse_proxy 127.0.0.1:8001 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+	}
+}

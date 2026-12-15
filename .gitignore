@@ -2,3 +2,8 @@
 state/
 __pycache__/
 .pytest_cache/
+.env
+.env.*
+!.env.example
+logs/
+backups/

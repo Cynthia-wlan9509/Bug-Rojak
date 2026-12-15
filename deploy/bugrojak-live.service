@@ -1,0 +1,23 @@
+[Unit]
+Description=Bug Rojak Live Mode (Private, Basic Auth behind Caddy, 127.0.0.1:8001)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/srv/bug-rojak
+EnvironmentFile=/srv/bug-rojak/.env.live
+ExecStart=/srv/bug-rojak/.venv/bin/python -m uvicorn app.server:app --host 127.0.0.1 --port 8001 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=3
+StandardOutput=append:/var/log/bugrojak/live.log
+StandardError=append:/var/log/bugrojak/live.log
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/bug-rojak/state-live /var/log/bugrojak
+
+[Install]
+WantedBy=multi-user.target
