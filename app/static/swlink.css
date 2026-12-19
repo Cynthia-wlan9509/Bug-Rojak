@@ -1,0 +1,33 @@
+.sw-page { padding: 16px 24px 28px; min-width: 0; max-width: 100%; overflow-x: hidden }
+.sw-head { margin-bottom: 8px }
+.sw-title { font-size: 20px; font-weight: 650; display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
+.sw-sub { margin: 6px 0 14px; color: var(--color-text-2) }
+.sw-stats { display: flex; flex-wrap: wrap; gap: 12px 40px; padding: 12px 18px; border-radius: 12px; background: rgba(var(--green-1),.6); border: 1px solid rgba(var(--green-3),.7) }
+.sw-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 12px }
+.sw-muted { color: var(--color-text-3); font-size: 13px; line-height: 1.5 }
+.sw-label { margin: 18px 0 8px; font-weight: 600; color: var(--color-text-1) }
+.sw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px }
+.sw-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px }
+.sw-card { padding: 14px 16px; border-radius: 12px; background: var(--color-bg-2); border: 1px solid var(--color-border-2); min-width: 0 }
+.sw-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px }
+.sw-chans { margin-top: 10px; display: flex; flex-direction: column; gap: 8px }
+.sw-chan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px }
+.sw-chan-n { font-size: 13px; color: var(--color-text-2) }
+.sw-ro { padding: 10px 14px; border-radius: 10px; background: var(--color-fill-2); color: var(--color-text-3); font-size: 13px; line-height: 1.6; user-select: text }
+.sw-form { display: flex; gap: 8px; align-items: center; margin: 10px 0 }
+.sw-result { padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 14px }
+.sw-result.ok { background: rgb(var(--green-1)); color: rgb(var(--green-7)); border: 1px solid rgb(var(--green-3)) }
+.sw-result.warn { background: rgb(var(--orange-1)); color: rgb(var(--orange-7)); border: 1px solid rgb(var(--orange-3)) }
+.sw-exp { padding: 6px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px }
+.sw-dm { margin-left: 12px; color: var(--color-text-2) }
+.sw-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; padding: 12px 14px; border-radius: 12px; background: var(--color-bg-2); border: 1px solid var(--color-border-2) }
+.sw-step { display: inline-flex; align-items: center; gap: 8px }
+.sw-step-n { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; background: var(--color-fill-3); color: var(--color-text-2) }
+.sw-step-n.br { background: rgb(var(--green-6)); color: #fff }
+.sw-arrow { color: var(--color-text-4); padding: 0 4px }
+.sw-queue { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; margin-top: 8px }
+.sw-q { padding: 12px 14px; border-radius: 12px; background: var(--color-bg-2); border: 1px solid var(--color-border-2); min-width: 0 }
+.sw-q-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px }
+.sw-draft { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--color-fill-2); line-height: 1.55 }
+.sw-q-b { display: flex; justify-content: flex-end }
+.sw-page .arco-table { max-width: 100% }

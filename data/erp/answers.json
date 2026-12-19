@@ -1,0 +1,8 @@
+{
+  "issues": [
+    {"title": "Foreign-currency invoice leaves the receivable 0.01 short", "reports": ["E08", "E09", "E10"], "pri": "P0", "route": "person"},
+    {"title": "Material issue lets steel plate stock go to -120", "reports": ["E01", "E02", "E03", "E04", "E05", "E13"], "pri": "P1", "route": "codex"},
+    {"title": "Outbound shipped finished goods that were already gone", "reports": ["E06", "E07"], "pri": "P2", "route": "codex"},
+    {"title": "Arrival report export shows the date one day earlier", "reports": ["E11", "E12"], "pri": "P3", "route": "codex"}
+  ]
+}

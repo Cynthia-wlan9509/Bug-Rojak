@@ -86,6 +86,13 @@ def _reply_templates(gs, reports):
     return templates
 
 
+ISSUE_PREFIX = {"forest": "F", "erp": "E"}
+
+
+def issue_prefix(game_id: str) -> str:
+    return ISSUE_PREFIX.get(game_id, "I") + "-"
+
+
 def run_all(gs: GameState, progress) -> None:
     """Read, group, and grade reports."""
     try:
@@ -120,7 +127,7 @@ def run_all(gs: GameState, progress) -> None:
         if not gs.ran:
             new_issues.sort(key=lambda issue: (-issue.score, issue.reports[0].id))
 
-        prefix = "F-" if gs.id == "forest" else "I-"
+        prefix = issue_prefix(gs.id)
         numbers = (
             int(issue.id[len(prefix):]) for issue in staged
             if issue.id.startswith(prefix) and issue.id[len(prefix):].isdigit()

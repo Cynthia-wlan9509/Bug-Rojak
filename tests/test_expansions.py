@@ -1,3 +1,4 @@
+import time
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -208,3 +209,87 @@ def test_demo_setup_uses_configured_api_agent_when_live(exp_client, monkeypatch)
     assert "private-example" not in str(body)
     assert started == ["sky"]
     assert llm._agent == ("api", "private-example", "example-model")
+
+
+@pytest.fixture
+def offline_client(monkeypatch, tmp_path):
+    for name in (
+        "DISCORD_BOT_TOKEN", "DISCORD_CHANNELS", "CODEX_BIN", "OPENAI_API_KEY",
+        "BR_API_MODEL", "BR_API_BASE_URL", "BR_RATE_LIMIT", "BR_WRITE_RATE_LIMIT",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("BR_MOCK", "1")
+    monkeypatch.setenv("BR_STATE", str(tmp_path))
+    monkeypatch.setenv("BR_REPO_LOCK", "1")
+    monkeypatch.setenv("BR_OFFLINE_EXTRAS", "1")
+    with TestClient(server.app) as client:
+        yield client
+
+
+def test_extras_stay_off_without_the_offline_switch(exp_client):
+    state = exp_client.get("/api/state").json()
+    assert [game["id"] for game in state["games"]] == ["sky", "forest"]
+    assert state["cur"] == "sky" and state["extras"] is False and "swlink" not in state
+
+
+def test_offline_extras_put_erp_first_and_serve_swlink(offline_client):
+    state = offline_client.get("/api/state").json()
+    assert [game["id"] for game in state["games"]] == ["erp", "sky", "forest"]
+    assert state["cur"] == "erp" and state["extras"] is True
+    assert state["swlink"]["personas"]
+
+
+def test_offline_erp_demo_runs_end_to_end(offline_client):
+    client = offline_client
+    state = client.post("/api/demo/setup", json={"seed_security": True, "game": "erp"}).json()
+    assert state["cur"] == "erp"
+    issues = {issue["title"]: issue for issue in state["issues"]}
+    money = issues["Foreign-currency invoice leaves the receivable 0.01 short"]
+    assert money["pri"] == "P0" and money["route"] == "person"
+    assert any("[card number removed]" in report["text"] for report in money["reports"])
+    stock = issues["Material issue lets steel plate stock go to -120"]
+    assert [report["id"] for report in stock["reports"]] == ["E01", "E02", "E03", "E04", "E05", "E13"]
+
+    assert client.post(f"/api/issues/{stock['id']}/split", json={"report_id": "E04"}).status_code == 200
+    assert client.post(f"/api/issues/{stock['id']}/merge").status_code == 200
+    found = client.post(f"/api/issues/{stock['id']}/find-code").json()
+    origin = next(i for i in found["issues"] if i["id"] == stock["id"])["code"]["origin"]
+    assert (origin["file"], origin["line"]) == ("material-issue.ts", 6)
+    ahead = client.post(f"/api/issues/{stock['id']}/look-ahead", json={"yes": True}).json()
+    variants = next(i for i in ahead["issues"] if i["id"] == stock["id"])["code"]["variants"]
+    assert sorted(v["file"] for v in variants) == ["finished-goods-outbound.ts", "production-replenishment.ts"]
+    assert any(i.get("found") == stock["id"] for i in ahead["issues"])
+
+    client.post(f"/api/issues/{stock['id']}/fix")
+    for _ in range(100):
+        fixed = next(i for i in client.get("/api/state").json()["issues"] if i["id"] == stock["id"])
+        if fixed.get("fix") or fixed.get("error"):
+            break
+        time.sleep(0.05)
+    assert fixed["fix"]["summary"] == "Check the stock first, then deduct it."
+    diff = fixed["fix"]["diff"]
+    assert [line["t"] for line in diff if line["k"] == "file"] == [
+        "material-issue.ts", "finished-goods-outbound.ts", "production-replenishment.ts"]
+    first_file = diff[1:next(i for i, line in enumerate(diff) if i and line["k"] == "file")]
+    moved = {(line["t"].strip(), line["n"]) for line in first_file if line["k"] == "add"}
+    assert moved & {("await inventory.assertAvailable(materialId, quantity);", 6),
+                    ("inventory.deduct(materialId, quantity);", 7)}
+    approved = client.post(f"/api/issues/{stock['id']}/approve").json()
+    assert sum(1 for issue in approved["issues"] if issue["state"] == 5) == 3
+
+
+def test_offline_erp_date_bug_gets_a_one_line_fix(offline_client):
+    client = offline_client
+    state = client.post("/api/demo/setup", json={"seed_security": False, "game": "erp"}).json()
+    issue = next(i for i in state["issues"] if i["title"].startswith("Arrival report export"))
+    client.post(f"/api/issues/{issue['id']}/merge")
+    client.post(f"/api/issues/{issue['id']}/find-code")
+    client.post(f"/api/issues/{issue['id']}/look-ahead", json={"yes": False})
+    client.post(f"/api/issues/{issue['id']}/fix")
+    for _ in range(100):
+        fixed = next(i for i in client.get("/api/state").json()["issues"] if i["id"] == issue["id"])
+        if fixed.get("fix") or fixed.get("error"):
+            break
+        time.sleep(0.05)
+    added = [line["t"] for line in fixed["fix"]["diff"] if line["k"] == "add"]
+    assert any('timeZone: "Asia/Kuala_Lumpur"' in line for line in added)

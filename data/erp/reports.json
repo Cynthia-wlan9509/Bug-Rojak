@@ -1,0 +1,96 @@
+[
+  {
+    "id": "E01",
+    "lang": "ZH",
+    "text": "领料单过账后，钢板库存变成 -120，系统居然没拦。",
+    "shot": "E01.png",
+    "chan": "#erp-feedback",
+    "mock_en": "Material issue lets steel plate stock go to -120"
+  },
+  {
+    "id": "E02",
+    "lang": "MS",
+    "text": "Lepas keluarkan bahan, stok jadi negatif tapi sistem tak bagi amaran langsung.",
+    "chan": "Telegram · #erp-feedback",
+    "mock_en": "After the material issue the stock goes negative and the system gives no warning at all."
+  },
+  {
+    "id": "E03",
+    "lang": "EN",
+    "text": "Warehouse issued 50 kg of resin we never had. Inventory now shows below zero.",
+    "chan": "Email · #erp-feedback",
+    "mock_en": "Warehouse issued 50 kg of resin we never had. Inventory now shows below zero."
+  },
+  {
+    "id": "E04",
+    "lang": "ZH",
+    "text": "过账以后，盘点表上显示的还是上个月的库存数。",
+    "chan": "#erp-feedback",
+    "mock_en": "After posting, the count sheet still shows last month's inventory figures."
+  },
+  {
+    "id": "E05",
+    "lang": "MS",
+    "text": "Stok cat merah dah jadi minus 8 tin lepas keluarkan bahan untuk order SO-2611.",
+    "chan": "Beta group · #erp-feedback",
+    "mock_en": "Red paint stock is already minus 8 cans after a material issue for order SO-2611."
+  },
+  {
+    "id": "E06",
+    "lang": "EN",
+    "text": "Delivery note DN-0915 was marked shipped although the finished goods for that order were already gone. Outbound now shows -20.",
+    "chan": "#erp-feedback",
+    "mock_en": "Outbound shipped finished goods that were already gone"
+  },
+  {
+    "id": "E07",
+    "lang": "ZH",
+    "text": "成品出库单可以重复出库，同一批货出了两次。",
+    "chan": "Telegram · #erp-feedback",
+    "mock_en": "A finished goods outbound can be posted twice; the same batch was shipped twice."
+  },
+  {
+    "id": "E08",
+    "lang": "EN",
+    "text": "Invoice INV-7781 was settled in USD 1,234.57 but the receivable is short by RM 0.01, and reconciliation shows unbalanced.",
+    "chan": "Email · #erp-feedback",
+    "mock_en": "Foreign-currency invoice leaves the receivable 0.01 short"
+  },
+  {
+    "id": "E09",
+    "lang": "ZH",
+    "text": "新加坡客户的 SGD 回款入账后，应收少了 0.01，对账一直不平。",
+    "shot": "E09.png",
+    "chan": "#erp-feedback",
+    "mock_en": "After booking an SGD collection from a Singapore customer, the receivable is 0.01 short and reconciliation never balances."
+  },
+  {
+    "id": "E10",
+    "lang": "MS",
+    "text": "Kadar tukaran USD buat invois lebih sesen, akaun belum terima tak seimbang.",
+    "chan": "Telegram · #erp-feedback",
+    "mock_en": "The USD exchange rate makes the invoice one cent off, and the receivable does not balance."
+  },
+  {
+    "id": "E11",
+    "lang": "ZH",
+    "text": "采购到货报表导出 Excel，凌晨到的货日期都早了一天。",
+    "chan": "Beta group · #erp-feedback",
+    "mock_en": "Arrival report export shows the date one day earlier"
+  },
+  {
+    "id": "E12",
+    "lang": "EN",
+    "text": "The arrival export lists Monday's early-morning deliveries under Sunday.",
+    "chan": "Email · #erp-feedback",
+    "mock_en": "The arrival export lists Monday's early-morning deliveries under Sunday."
+  },
+  {
+    "id": "E13",
+    "lang": "",
+    "text": "",
+    "shot": "E13.png",
+    "chan": "#erp-feedback",
+    "mock_en": "Screenshot: after a material issue, steel plate stock on hand is -120 PCS."
+  }
+]

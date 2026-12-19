@@ -35,7 +35,8 @@ def read_reports(reports: list[Report]) -> None:
     rows = []
     games_by_channel = {}
     if any(report.shot for report in reports):
-        games = json.loads((DATA / "games.json").read_text(encoding="utf-8"))
+        from app.store import game_list
+        games = game_list()
         games_by_channel = {game["chan"]: game["id"] for game in games}
 
     needs_agent = False

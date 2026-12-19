@@ -100,6 +100,24 @@
 - **Venue Wi-Fi hiccup:** Double-click `离线备用-模拟模式.cmd` and switch to `http://127.0.0.1:8000` (`BR_MOCK=1`, identical code and data, Discord turned off); keep presenting without breaking cadence.
 - **Judge asks to see real-LLM execution:** Open the team-only `https://bugrojak-live.150-109-71-111.sslip.io` tab (Caddy Basic Auth, top bar shows `deepseek-flash connected`). Click **`Start over`** -> **One-Click 3-Min Demo**: DeepSeek-V4.1-Flash really reads all 18 reports, including the two screenshot-only ones (about 22 s on a cold run, a few seconds when the same prompts are cached). Then send the **Japanese Report** preset from the Security Sandbox: it is translated and joins the black-screen issue in a few seconds, and Japanese reply drafts are generated.
 
+### Offline Demo Extras (only in `离线备用-模拟模式.cmd`)
+The offline launcher sets `BR_OFFLINE_EXTRAS=1`, which adds a **Dilee ERP** workspace (opened first) and an **SWLink** page. The public demo never shows them.
+
+Positioning line: *"Bug Rojak fixes bugs in code. Games are one source; here is a manufacturing ERP built by our teammate."*
+
+| Beat | Click | What judges see |
+| --- | --- | --- |
+| E1 | **Start over** -> **⚡ One-Click 3-Min Demo** (Dilee ERP is selected) | 14 staff reports in ZH / MS / EN from chat, Telegram, email and the beta group; 2 held by the guard; card and email redacted |
+| E2 | Inbox: click thumbnails **E01** and **E09** | Material issue posted with steel plate stock at -120; receivable reconciliation `✗ 0.01` |
+| E3 | Issues: **Material issue lets steel plate stock go to -120** -> **Not the same · Split E04** | E04 (count sheet shows last month's figures) becomes its own issue |
+| E4 | **P0 · Foreign-currency invoice leaves the receivable 0.01 short** -> **Confirm merge** -> **Find in code** -> **Hand off to an engineer** | `customer-payment.ts:7` uses `Number(amount) * Number(rate)` then `toFixed(2)`: SGD 2,468.15 × 3.3 books 8,144.89 instead of 8,144.90. Money, so Codex may not touch it |
+| E5 | Stock issue -> **Confirm merge** -> **Find in code** -> **Look ahead** | `material-issue.ts:6` deducts stock before checking it; the same order in `finished-goods-outbound.ts` (already reported, E-3) and `production-replenishment.ts` (**not reported yet**) |
+| E6 | **Run Codex fix · 3 places** -> **Approve fix** -> **Open replies** -> **Send all** | One diff swaps check and deduct in all three files; staff told in their own language |
+| E7 | **Arrival report export shows the date one day earlier** -> **Confirm merge** -> **Find in code** -> **Fix this line only** -> **Run Codex fix · 1 place** -> **Approve fix** | `toISOString().slice(0, 10)` replaced with a Kuala Lumpur time-zone date |
+| E8 | Sidebar **SWLink** (or guide pill **7. SWLink Community**) | Personas with ignore / draft / auto-reply per channel and a 60/hour cap; supporter order claim (second claim refused, owner notified); device codes (same device, same code; per-player limit); player overview; approval queue where only a human approves; tag auto-replies; one bot for two games; propose-only MCP tools. All demo data, nothing is sent |
+
+To run the rehearsed Sky Island script offline, pick **Sky Island** in the top-left selector first, then **One-Click 3-Min Demo**.
+
 ---
 
 ## Section 3: Judge Q&A Prep (10 Realistic Tough Questions)

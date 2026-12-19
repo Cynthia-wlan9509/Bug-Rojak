@@ -70,6 +70,38 @@ MOCK_TOPICS = [
         "money": False,
         "find": ".lap-timer",
     },
+    {
+        "topic": "stock",
+        "words": ["stock", "below zero", "negative", "material issue", "inventory", "minus"],
+        "impact": 45,
+        "what": "Inventory numbers go wrong",
+        "money": False,
+        "find": "inventory.deduct(materialId, quantity)",
+    },
+    {
+        "topic": "shipment",
+        "words": ["outbound", "shipment", "shipped", "delivery note", "finished goods"],
+        "impact": 25,
+        "what": "Customer shipments are recorded wrong",
+        "money": False,
+        "find": "inventory.deduct(productId",
+    },
+    {
+        "topic": "forex",
+        "words": ["exchange rate", "receivable", "invoice", "reconciliation", "usd", "sgd", "one cent", "0.01"],
+        "impact": 25,
+        "what": "Money is booked wrong",
+        "money": True,
+        "find": "Number(payment.amount) * Number(rate)",
+    },
+    {
+        "topic": "export",
+        "words": ["export", "excel", "arrival", "one day earlier", "date"],
+        "impact": 5,
+        "what": "A report shows the wrong date",
+        "money": False,
+        "find": "toISOString().slice(0, 10)",
+    },
 ]
 
 

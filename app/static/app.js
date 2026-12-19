@@ -10,7 +10,8 @@
     ["games", "Games", "游戏", "IconApps"], ["channels", "Channels", "渠道", "IconLink"],
     ["agent", "Agent", "模型", "IconRobot"], ["repo", "Repository", "代码仓库", "IconCode"],
   ];
-  const pages = Object.fromEntries(nav.map(([key, en, zh]) => [key, [en, zh]]));
+  const extraNav = ["community", "SWLink", "SWLink 社区", "IconUserGroup"];
+  const pages = Object.fromEntries([...nav, extraNav].map(([key, en, zh]) => [key, [en, zh]]));
   const priColors = {P0:"red", P1:"orangered", P2:"gold", P3:"gray"};
   const person = issue => issue.route === "person" || issue.manual;
   const empty = description => html`<${Empty} description=${description}/>`;
@@ -321,8 +322,10 @@
     force();
   }
 
+  const demoBody = () => S.extras ? {seed_security:true, game:G.id} : {seed_security:true};
+
   async function quickDemo(force) {
-    if (!await call("/demo/setup",{seed_security:true},"run",force)) return;
+    if (!await call("/demo/setup",demoBody(),"run",force)) return;
     Object.keys(selection).forEach(key => delete selection[key]);
     chan="all";
     tab=null;
@@ -331,15 +334,17 @@
     tourOpen=true;
     tourStep=0;
     go("inbox");
+    const n=S.reports.length, h=S.held?.length ?? 0;
     Message.success(L(
-      "3-minute demo ready: 16 multilingual reports + 2 screenshot-only + 3 security samples loaded.",
-      "3 分钟演示已就绪：已导入 16 条多语言报告、2 张纯截图及 3 条安全拦截/脱敏演示。"
+      `3-minute demo ready: ${n} multilingual reports loaded, ${h} held back by the guard, card and email redacted.`,
+      `3 分钟演示已就绪：已导入 ${n} 条多语言报告，${h} 条被防护拦下，卡号和邮箱已脱敏。`
     ));
     force();
   }
 
   function tourBar(force) {
     const isMock = S.mode === "mock";
+    const erp = G.id === "erp";
     const pickIssue = predicate => issues().find(predicate) || issues()[0];
     const jumpIssue = (predicate, viewTab=null) => {
       const target = pickIssue(predicate);
@@ -362,27 +367,35 @@
       },
       {
         label: L("2. Gate 1 Merge / Split","2. 关卡 1 归并/拆分"),
-        note: L("Inspect uncertain report R14 (orange confidence): confirm the merge or split it into a separate issue.",
+        note: erp ? L("Inspect uncertain report E04 (orange 70%): a stale count sheet is a different bug from negative stock. Split it into its own issue.",
+          "看低置信度报告 E04（橙色 70%）：盘点表显示旧数字和负库存不是同一个 bug，点“不是同一个”拆成独立问题。")
+          : L("Inspect uncertain report R14 (orange confidence): confirm the merge or split it into a separate issue.",
           "看低置信度报告 R14（橙色）：可确认归并，或点“不是同一个”真拆成独立问题。"),
-        run: () => jumpIssue(i => i.reports.some(r => r.id === "R14") || i.conf < 85, 0),
+        run: () => jumpIssue(i => i.reports.some(r => r.id === "R14" || r.id === "E04") || i.conf < 85, 0),
       },
       {
         label: L("3. P0 Money Lock","3. 涉钱 P0 锁死人工"),
-        note: L("Money-related issue (with screenshot-only R05 PAY-302) is locked to P0 Engineer hand-off; Codex auto-fix is forbidden.",
+        note: erp ? L("A foreign-currency receivable is one cent short (float maths in customer-payment.ts). Money is involved, so it is locked to an engineer; Codex may not touch it.",
+          "外币应收少 1 分钱（customer-payment.ts 用了浮点运算）。涉及钱，锁定交给工程师，Codex 不许改。")
+          : L("Money-related issue (with screenshot-only R05 PAY-302) is locked to P0 Engineer hand-off; Codex auto-fix is forbidden.",
           "涉及付费的问题（含纯截图 R05 PAY-302）自动锁定 P0 交给工程师，禁止 Codex 自动改代码。"),
         run: () => jumpIssue(i => i.route === "person", 0),
       },
       {
         label: L("4. Code & Feature Map","4. 代码定位与图谱"),
-        note: L("Zero-token Feature Map narrows search to startup.js; click Find in code on the black-screen issue.",
+        note: erp ? L("Zero-token Feature Map narrows the search to material-issue.ts: stock is deducted before it is checked. Click Find in code.",
+          "零 token 功能地图先把范围缩到 material-issue.ts：先扣库存、后检查库存。点“找代码”。")
+          : L("Zero-token Feature Map narrows search to startup.js; click Find in code on the black-screen issue.",
           "零 token 功能地图先缩小范围到 startup.js；在启动黑屏问题里点“找代码”。"),
-        run: () => jumpIssue(i => i.reports.some(r => r.id === "R06"), 1),
+        run: () => jumpIssue(i => i.reports.some(r => r.id === "R06" || r.id === "E01"), 1),
       },
       {
         label: L("5. Look-Ahead & Gate 2","5. 举一反三与关卡 2"),
-        note: L("Look-ahead discovers battle.js + unreported guild.js; Codex patches on an isolated branch for human Gate 2 approval.",
+        note: erp ? L("Look-ahead finds the same order in finished-goods-outbound.ts (already reported) and production-replenishment.ts (nobody reported it yet); Codex fixes all three on an isolated branch for Gate 2.",
+          "举一反三在 finished-goods-outbound.ts（已有人报）和 production-replenishment.ts（还没人报）找到同样的写法；Codex 在隔离分支一次修三处，等你关卡 2 批准。")
+          : L("Look-ahead discovers battle.js + unreported guild.js; Codex patches on an isolated branch for human Gate 2 approval.",
           "举一反三提前发现 battle.js 与无人报告的 guild.js；Codex 在隔离分支出 diff，等你关卡 2 批准并自动学进错题本。"),
-        run: () => jumpIssue(i => i.reports.some(r => r.id === "R06"), null),
+        run: () => jumpIssue(i => i.reports.some(r => r.id === "R06" || r.id === "E01"), null),
       },
       {
         label: L("6. Gate 3 & Metrics","6. 关卡 3 与仪表盘"),
@@ -390,15 +403,21 @@
           "在回复页用泰/马/中/英原语言发回复（关卡 3），并在汇总页看通过率、省下的 token 和学到的规律。"),
         run: () => { go("summary"); force(); },
       },
+      ...(S.extras ? [{
+        label: L("7. SWLink Community","7. SWLink 社区"),
+        note: L("Bug Rojak fixes the code; SWLink runs the community around it: personas, supporters, device codes, player overview, approval queue.",
+          "Bug Rojak 负责修代码，SWLink 负责代码之外的社区：人设、支持者、发码、玩家总览、审批队列。"),
+        run: () => { go("community"); force(); },
+      }] : []),
     ];
     return html`<div className="tour">
       <div className="tour-hd">
         <${Tag} color=${isMock ? "green" : "orangered"} style=${{fontWeight:650}}>
-          ${isMock ? L("Public Demo · Mock Mode (0 API cost)","公开演示 · 模拟模式（零费用）") : L("Live Model Mode · Protected","真实模型模式 · 密码保护")}
+          ${isMock ? (S.extras ? L("Offline Demo · Mock Mode (0 API cost)","离线演示 · 模拟模式（零费用）") : L("Public Demo · Mock Mode (0 API cost)","公开演示 · 模拟模式（零费用）")) : L("Live Model Mode · Protected","真实模型模式 · 密码保护")}
         <//>
         <span className="sub g">${L("3-Minute Guided Judge Walkthrough · 3 Human Gates · Zero-Token Guard","3 分钟评委引导演示 · 3 道人工关卡 · 零 Token 防护")}</span>
         <${Space} wrap size="small">
-          <${Button} size="small" type="primary" ...${actionState("/demo/setup",{seed_security:true})} onClick=${()=>quickDemo(force)}>
+          <${Button} size="small" type="primary" ...${actionState("/demo/setup",demoBody())} onClick=${()=>quickDemo(force)}>
             ${L("⚡ One-Click 3-Min Demo","⚡ 一键准备 3 分钟演示")}
           <//>
           <${Button} size="small" type="text" onClick=${()=>{ tourOpen = !tourOpen; force(); }}>
@@ -528,7 +547,7 @@
     return html`<${Menu} collapse=${collapsed} selectedKeys=${[page]} onClickMenuItem=${go}>
       ${[L("Workspace","工作台"),L("Setup","设置")].map((group,index)=>html`
         <${Menu.ItemGroup} key=${index} title=${collapsed ? "" : group}>
-          ${nav.slice(index*4,index*4+4).map(([key,en,zh,icon])=>{
+          ${[...nav.slice(index*4,index*4+4),...(index===0 && S.extras ? [extraNav] : [])].map(([key,en,zh,icon])=>{
             const [count,hasContent]=counts[key] || [];
             const badge=count ? html`<${Badge} count=${count} dotStyle=${{background:"rgb(var(--magenta-6))"}}/>`
               : hasContent ? done() : null;
@@ -1496,7 +1515,8 @@
     if (!S) return null;
     const collapsed=window.innerWidth<1180;
     const fill=["issues","replies"].includes(page) || (page==="inbox" && G.ran && !sandboxOpen);
-    const content=page==="inbox" ? inbox(force) : page==="issues" ? issuesPage(force)
+    const content=page==="community" ? (S.extras && window.brSwlink ? window.brSwlink({html,L,force,data:S.swlink}) : NotYet())
+      : page==="inbox" ? inbox(force) : page==="issues" ? issuesPage(force)
       : page==="replies" ? repliesPage(force) : page==="summary" ? summaryPage(force) : setup(force);
     return html`<${Layout} className="shell" hasSider>
       <${Layout.Sider} className="sider" width=${sideW || 224} collapsed=${collapsed} collapsedWidth=${60}>

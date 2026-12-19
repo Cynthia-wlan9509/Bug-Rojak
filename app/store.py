@@ -14,18 +14,37 @@ def _path() -> Path:
     return Path(os.getenv("BR_STATE", "state")) / "state.json"
 
 
-def _empty_state() -> State:
+def extras_on() -> bool:
+    """Offline demo extras (Dilee ERP workspace, SWLink page) are only on when the launcher asks."""
+    return os.getenv("BR_OFFLINE_EXTRAS") == "1"
+
+
+def game_list() -> list[dict]:
     games = json.loads((_root / "data/games.json").read_text(encoding="utf-8"))
-    return State(games={game["id"]: GameState(**game) for game in games})
+    if extras_on():
+        games = json.loads((_root / "data/games-extra.json").read_text(encoding="utf-8")) + games
+    return games
+
+
+def _empty_state() -> State:
+    games = game_list()
+    return State(cur=games[0]["id"], games={game["id"]: GameState(**game) for game in games})
 
 
 def load() -> State:
     """Load the saved state."""
     with _lock:
         path = _path()
-        if path.exists():
-            return State.model_validate_json(path.read_bytes())
-        return _empty_state()
+        if not path.exists():
+            return _empty_state()
+        state = State.model_validate_json(path.read_bytes())
+        if extras_on():
+            order = [game["id"] for game in game_list()]
+            missing = {game["id"]: GameState(**game) for game in game_list() if game["id"] not in state.games}
+            merged = {**state.games, **missing}
+            state.games = {key: merged[key] for key in order if key in merged} | {
+                key: value for key, value in merged.items() if key not in order}
+        return state
 
 
 def save(state: State) -> None:

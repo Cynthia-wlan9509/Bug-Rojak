@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import re
@@ -48,7 +49,12 @@ CHANNEL_LABELS = {
     "beta": "Beta group",
     "email": "Email",
 }
-BUNDLED_REPOS = ("demo_game/sky-island", "demo_game/forest-rally")
+BUNDLED_REPOS = ("demo_game/sky-island", "demo_game/forest-rally", "demo_game/dilee-erp")
+SWLINK_DEMO = ROOT / "data" / "swlink-demo.json"
+PII_SAMPLES = {
+    "sky": ("Paid with card 4111-1111-1111-1111, receipt sent to player.demo@example.com, gems never arrived.", "App Store"),
+    "erp": ("Customer card 4111-1111-1111-1111 on file, invoice copy sent to finance.demo@example.com, the receivable is still 0.01 short.", "Email"),
+}
 # Mock mode cannot translate, so the sandbox presets carry their English meaning.
 MOCK_TRANSLATIONS = {
     "ロゴが消えたあと、画面が真っ黒のままでゲームに入れません。":
@@ -383,7 +389,10 @@ def view(state: State) -> dict:
             for stage, texts in notify.REPLIES.items()
         },
         "accuracy": state.accuracy,
+        "extras": store.extras_on(),
     }
+    if store.extras_on():
+        result["swlink"] = json.loads(SWLINK_DEMO.read_text(encoding="utf-8"))
     if game.error:
         result["error"] = game.error
     return result
@@ -829,6 +838,7 @@ def demo_setup(body: dict | None = Body(default=None)):
     with lock:
         idle()
         seed_security = True if body is None else bool(body.get("seed_security", True))
+        wanted = (body or {}).get("game")
         api_key = state.api_key or os.getenv("OPENAI_API_KEY")
         api_model = state.api_model or os.getenv("BR_API_MODEL")
         api_base = state.api_base or os.getenv("BR_API_BASE_URL") or None
@@ -845,8 +855,8 @@ def demo_setup(body: dict | None = Body(default=None)):
         patterns.ensure_defaults(state)
         if state.accuracy is None:
             state.accuracy = dict(BENCHMARK_ACCURACY)
-        state.cur = "sky"
-        game = state.games["sky"]
+        state.cur = wanted if isinstance(wanted, str) and wanted in state.games else "sky"
+        game = state.games[state.cur]
         game.discord = True
         game.channels = list(ALLOWED_CHANNELS)
         game.code = True
@@ -868,13 +878,7 @@ def demo_setup(body: dict | None = Body(default=None)):
                 author="adversary-1",
             )
             _ingest_message(game, "!!!", "Telegram", author="spammer-1")
-            _ingest_message(
-                game,
-                "Paid with card 4111-1111-1111-1111, receipt sent to player.demo@example.com, gems never arrived.",
-                "App Store",
-                lang="EN",
-                author="payer-demo",
-            )
+            _ingest_message(game, *PII_SAMPLES.get(game.id, PII_SAMPLES["sky"]), lang="EN", author="payer-demo")
         if llm.is_mock():
             pipeline.run_all(game, lambda _: None)
             return save_view()
@@ -984,7 +988,7 @@ def split_issue(issue_id: str, body: dict | None = Body(default=None)):
             issue.conf = int(sum(r.conf or 0 for r in issue.reports) / len(issue.reports) + 0.5)
         triage.recount(issue, game.stage)
 
-        prefix = "F-" if game.id == "forest" else "I-"
+        prefix = pipeline.issue_prefix(game.id)
         numbers = (
             int(item.id[len(prefix):]) for item in game.issues
             if item.id.startswith(prefix) and item.id[len(prefix):].isdigit()
@@ -1067,7 +1071,7 @@ def look_ahead(issue_id: str, body: dict):
         if yes:
             repo = ROOT / game.repo
             draft = issue.model_copy(deep=True)
-            prefix = "I" if game.id == "sky" else "F"
+            prefix = pipeline.issue_prefix(game.id)[:-1]
             next_id = max((int(item.id.split("-")[-1]) for item in game.issues), default=0) + 1
             discovered = []
             try:

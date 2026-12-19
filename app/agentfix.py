@@ -86,9 +86,26 @@ def _selected_sources(work, spots):
     return sources
 
 
+# One-line fixes the mock agent knows, for bugs that are not about call order.
+_MOCK_LINE_FIXES = {
+    "toISOString().slice(0, 10)": 'toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" })',
+}
+
+
+def _swap(lines, first, second):
+    old_first, old_second = lines[first - 1], lines[second - 1]
+    indent_first = old_first[:len(old_first) - len(old_first.lstrip())]
+    indent_second = old_second[:len(old_second) - len(old_second.lstrip())]
+    ending_first = "\n" if old_first.endswith("\n") else ""
+    ending_second = "\n" if old_second.endswith("\n") else ""
+    lines[first - 1] = indent_first + old_second.strip() + ending_first
+    lines[second - 1] = indent_second + old_first.strip() + ending_second
+
+
 def _mock_fix(work, spots, sources):
     lines_by_file = {name: source.splitlines(keepends=True) for name, source in sources.items()}
     seen = set()
+    summaries = []
     for spot in spots:
         lines = lines_by_file[spot.file]
         pair = next(
@@ -99,8 +116,20 @@ def _mock_fix(work, spots, sources):
         if pair is None:
             if (spot.file, spot.line) in seen:
                 continue
-            raise ValueError(f"No repairable scene load at {spot.file}:{spot.line}.")
+            text = lines[spot.line - 1] if 1 <= spot.line <= len(lines) else ""
+            fix = next(((old, new) for old, new in _MOCK_LINE_FIXES.items() if old in text), None)
+            if fix is None:
+                raise ValueError(f"No repairable scene load at {spot.file}:{spot.line}.")
+            lines[spot.line - 1] = text.replace(*fix)
+            seen.add((spot.file, spot.line))
+            summaries.append("Format the date in the company's time zone instead of UTC.")
+            continue
         show, load = pair
+        if not _SCENE.fullmatch(lines[show - 1].rstrip("\n")):
+            _swap(lines, show, load)
+            seen.update({(spot.file, show), (spot.file, load)})
+            summaries.append("Check the stock first, then deduct it.")
+            continue
         function = next(
             (index for index in range(show - 2, -1, -1) if _FUNCTION.match(lines[index])),
             None,
@@ -120,9 +149,10 @@ def _mock_fix(work, spots, sources):
             ending = "\n" if old.endswith("\n") else ""
             lines[number - 1] = indent + call + suffix + ending
             seen.add((spot.file, number))
+        summaries.append("Load the assets first, then show the scene.")
     for name, lines in lines_by_file.items():
         (work / name).write_text("".join(lines), encoding="utf-8", newline="")
-    return "Load the assets first, then show the scene."
+    return " ".join(dict.fromkeys(summaries))
 
 
 def _clean_summary(text: str) -> str:

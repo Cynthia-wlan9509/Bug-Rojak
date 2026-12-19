@@ -1,0 +1,9 @@
+[
+  {
+    "id": "erp",
+    "name": "Dilee ERP",
+    "stage": "Live",
+    "chan": "#erp-feedback",
+    "repo": "demo_game/dilee-erp"
+  }
+]

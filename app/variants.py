@@ -9,6 +9,10 @@ from app.schema import Code, CodeSpot, Issue, Variant
 _SCENE = re.compile(r"""^\s*showScene\(\s*(?P<scene>"[^"]+"|'[^']+'|[\w$]+)\s*\)\s*;?\s*(?://.*)?$""")
 _LOAD = re.compile(r"""^\s*(?:await\s+)?assets\.load\(\s*(?P<scene>"[^"]+"|'[^']+'|[\w$]+)\s*\)\s*;?\s*(?://.*)?$""")
 _FUNCTION = re.compile(r"^\s*(?:export\s+)?(?:async\s+)?function\s+([\w$]+)\s*\(")
+# Same mistake, ERP flavour: stock is deducted before anyone checks it is there.
+_DEDUCT = re.compile(r"""^\s*(?:await\s+)?inventory\.deduct\(\s*(?P<scene>[\w$.]+)\s*,\s*[\w$.]+\s*\)\s*;?\s*(?://.*)?$""")
+_CHECK = re.compile(r"""^\s*await\s+inventory\.assertAvailable\(\s*(?P<scene>[\w$.]+)\s*,\s*[\w$.]+\s*\)\s*;?\s*(?://.*)?$""")
+_ORDER_RULES = ((_SCENE, _LOAD), (_DEDUCT, _CHECK))
 
 
 def _scene_name(match):
@@ -22,17 +26,18 @@ def _scene_pairs(source):
         declaration = _FUNCTION.match(text)
         if declaration:
             function = declaration[1]
-        show = _SCENE.fullmatch(text)
-        if not show:
-            continue
-        for following in range(index + 1, min(index + 3, len(source))):
-            text = source[following]
-            if text.lstrip().startswith("}") or _FUNCTION.match(text):
-                break
-            load = _LOAD.fullmatch(text)
-            if load and _scene_name(load) == _scene_name(show):
-                yield index + 1, following + 1, function
-                break
+        for first, second in _ORDER_RULES:
+            show = first.fullmatch(text)
+            if not show:
+                continue
+            for following in range(index + 1, min(index + 3, len(source))):
+                later = source[following]
+                if later.lstrip().startswith("}") or _FUNCTION.match(later):
+                    break
+                load = second.fullmatch(later)
+                if load and _scene_name(load) == _scene_name(show):
+                    yield index + 1, following + 1, function
+                    break
 
 
 def _candidates(issue, repo_dir):
