@@ -180,3 +180,31 @@ def test_openai_compatible_base_url_chat_completions(monkeypatch, tmp_path):
         assert called[0][2]["model"] == "deepseek-chat"
     finally:
         llm.set_agent(None)
+
+
+def test_japanese_sandbox_preset_joins_black_screen_issue_in_mock(exp_client):
+    exp_client.post("/api/demo/setup", json={"seed_security": False})
+    text = "ロゴが消えたあと、画面が真っ黒のままでゲームに入れません。"
+    res = exp_client.post("/api/guard/test", json={"text": text, "channel": "Telegram", "inject": True})
+    assert res.status_code == 200, res.text
+    state = res.json()["state"]
+    report = next(r for r in state["reports"] if r["text"] == text)
+    assert report["lang"] == "JA"
+    assert report["en"].startswith("After the logo disappears")
+    black = next(i for i in state["issues"] if any(r["id"] == "R06" for r in i["reports"]))
+    assert report["issue"] == black["id"]
+
+
+def test_demo_setup_uses_configured_api_agent_when_live(exp_client, monkeypatch):
+    monkeypatch.setenv("BR_MOCK", "0")
+    monkeypatch.setenv("OPENAI_API_KEY", "private-example")
+    monkeypatch.setenv("BR_API_MODEL", "example-model")
+    monkeypatch.setenv("CODEX_BIN", "definitely-not-installed-codex")
+    started = []
+    monkeypatch.setattr(server, "start_run", lambda game: started.append(game.id) or server.view(server.state))
+    body = exp_client.post("/api/demo/setup", json={"seed_security": False}).json()
+    assert body["agent"] == "api"
+    assert body["api"] == {"key": True, "model": "example-model"}
+    assert "private-example" not in str(body)
+    assert started == ["sky"]
+    assert llm._agent == ("api", "private-example", "example-model")

@@ -49,6 +49,11 @@ CHANNEL_LABELS = {
     "email": "Email",
 }
 BUNDLED_REPOS = ("demo_game/sky-island", "demo_game/forest-rally")
+# Mock mode cannot translate, so the sandbox presets carry their English meaning.
+MOCK_TRANSLATIONS = {
+    "ロゴが消えたあと、画面が真っ黒のままでゲームに入れません。":
+        "After the logo disappears the screen stays black and I cannot enter the game.",
+}
 BENCHMARK_ACCURACY = {
     "reports": 55, "right": 100, "wrong": 0, "alone": 33, "confirmed": 67, "found": 26, "total": 39,
 }
@@ -697,6 +702,7 @@ def _ingest_message(game: GameState, text: str, channel: str, lang: str = "", au
         chan=chan_label,
         msg=_next_synthetic_msg(game),
         author=(author or "demo-user")[:48],
+        mock_en=MOCK_TRANSLATIONS.get(redacted_text),
     )
     held_reason = guard.screen(report, game) if settings["on"] else ""
     state.metrics.pii_redacted += pii_count
@@ -823,6 +829,11 @@ def demo_setup(body: dict | None = Body(default=None)):
     with lock:
         idle()
         seed_security = True if body is None else bool(body.get("seed_security", True))
+        api_key = state.api_key or os.getenv("OPENAI_API_KEY")
+        api_model = state.api_model or os.getenv("BR_API_MODEL")
+        api_base = state.api_base or os.getenv("BR_API_BASE_URL") or None
+        use_api = os.getenv("BR_MOCK") != "1" and bool(api_key and api_model) and (
+            state.agent == "api" or not shutil.which(os.getenv("CODEX_BIN") or "codex"))
         work = Path(os.getenv("BR_STATE", "state")) / "work"
         if work.exists():
             shutil.rmtree(work, onexc=remove_readonly)
@@ -840,8 +851,14 @@ def demo_setup(body: dict | None = Body(default=None)):
         game.channels = list(ALLOWED_CHANNELS)
         game.code = True
         game.fmap = True
-        state.agent = "desktop"
-        llm.set_agent("desktop")
+        if use_api:
+            state.agent = "api"
+            state.api_key, state.api_model, state.api_base = api_key, api_model, api_base
+            llm.set_agent("api", api_key, api_model)
+            llm._api_base = api_base
+        else:
+            state.agent = "desktop"
+            llm.set_agent("desktop")
         pipeline.import_reports(game)
         if seed_security:
             _ingest_message(

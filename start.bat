@@ -1,7 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if /i "%~1"=="mock" (set "BR_MOCK=1") else (set "BR_MOCK=")
+rem Mock mode never talks to the real Discord channel, even if this PC has a bot token.
+if /i "%~1"=="mock" (set "BR_MOCK=1" & set "DISCORD_BOT_TOKEN=" & set "DISCORD_CHANNELS=") else (set "BR_MOCK=")
 if not defined CODEX_BIN (
     for /f "delims=" %%I in ('where codex 2^>nul') do if not defined CODEX_BIN set "CODEX_BIN=%%I"
 )
