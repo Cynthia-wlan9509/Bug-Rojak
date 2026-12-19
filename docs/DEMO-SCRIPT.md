@@ -76,7 +76,7 @@
 1. Open `https://bugrojak.150-109-71-111.sslip.io` in a clean browser window (100% zoom, bookmarks bar hidden). On a 1280×720 projector, click **`Hide guide`** before Beat 6 so the graph fits without scrolling.
 2. Confirm `GET https://bugrojak.150-109-71-111.sslip.io/health` returns `{"status":"ok","mode":"mock","state_writable":true,"repo_locked":true}`.
 3. Switch UI language toggle at top-right to **`EN`**.
-4. Click **`Start over`** at top-right so the demo begins from a completely clean state.
+4. Click **`Start over`** at top-right so the demo begins from a completely clean state. It opens on **Dilee ERP**; for the Sky Island script below, pick **Sky Island** in the top-left selector first.
 5. Keep a second tab pre-loaded to `https://bugrojak.150-109-71-111.sslip.io/api/metrics` (for Q&A if a judge asks about live telemetry) and have the offline fallback ready: double-click `F:\Bug rojak\离线备用-模拟模式.cmd` (runs `start.bat mock` on port `8000`, Discord turned off).
 
 ### Exact On-Stage Click Order
@@ -100,8 +100,8 @@
 - **Venue Wi-Fi hiccup:** Double-click `离线备用-模拟模式.cmd` and switch to `http://127.0.0.1:8000` (`BR_MOCK=1`, identical code and data, Discord turned off); keep presenting without breaking cadence.
 - **Judge asks to see real-LLM execution:** Open the team-only `https://bugrojak-live.150-109-71-111.sslip.io` tab (Caddy Basic Auth, top bar shows `deepseek-flash connected`). Click **`Start over`** -> **One-Click 3-Min Demo**: DeepSeek-V4.1-Flash really reads all 18 reports, including the two screenshot-only ones (about 22 s on a cold run, a few seconds when the same prompts are cached). Then send the **Japanese Report** preset from the Security Sandbox: it is translated and joins the black-screen issue in a few seconds, and Japanese reply drafts are generated.
 
-### Offline Demo Extras (only in `离线备用-模拟模式.cmd`)
-The offline launcher sets `BR_OFFLINE_EXTRAS=1`, which adds a **Dilee ERP** workspace (opened first) and an **SWLink** page. The public demo never shows them.
+### Dilee ERP + SWLink (public demo and offline launcher)
+`BR_OFFLINE_EXTRAS=1` is set on the public demo (`.env.demo`) and in `离线备用-模拟模式.cmd`. It adds a **Dilee ERP** workspace (opened first) and an **SWLink** page. SWLink is our own community bot, running live for our games; the page shows sample data and never touches the live bot.
 
 Positioning line: *"Bug Rojak fixes bugs in code. Games are one source; here is a manufacturing ERP built by our teammate."*
 
