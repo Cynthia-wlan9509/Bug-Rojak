@@ -73,11 +73,11 @@
 ## Section 2: Click-by-Click Operator Checklist
 
 ### Pre-Flight (2 Minutes Before Stage)
-1. Open `https://bugrojak.150-109-71-111.sslip.io` in a clean browser window (100% zoom, bookmarks bar hidden).
+1. Open `https://bugrojak.150-109-71-111.sslip.io` in a clean browser window (100% zoom, bookmarks bar hidden). On a 1280×720 projector, click **`Hide guide`** before Beat 6 so the graph fits without scrolling.
 2. Confirm `GET https://bugrojak.150-109-71-111.sslip.io/health` returns `{"status":"ok","mode":"mock","state_writable":true,"repo_locked":true}`.
 3. Switch UI language toggle at top-right to **`EN`**.
 4. Click **`Start over`** at top-right so the demo begins from a completely clean state.
-5. Keep a second tab pre-loaded to `https://bugrojak.150-109-71-111.sslip.io/api/metrics` (for Q&A if a judge asks about live telemetry) and have local `start.bat` / `uvicorn` ready on port `8000` as offline fallback.
+5. Keep a second tab pre-loaded to `https://bugrojak.150-109-71-111.sslip.io/api/metrics` (for Q&A if a judge asks about live telemetry) and have the offline fallback ready: double-click `F:\Bug rojak\离线备用-模拟模式.cmd` (runs `start.bat mock` on port `8000`, Discord turned off).
 
 ### Exact On-Stage Click Order
 
@@ -86,19 +86,19 @@
 | 1 | Top Bar | Click **⚡ One-Click 3-Min Demo** (triggers `POST /api/demo/setup`) | 6-step judge tour bar active; Sky Island loaded with 16 multilingual reports + 2 held security samples (injection & noise) + 1 PII-redacted App Store payment report |
 | 2 | Inbox | Open **Security Sandbox** (`POST /api/guard/test`): click prompt-injection preset, then PII preset (Luhn card + email) | Prompt injection flagged `Held · 0 tokens`; card/email scrubbed to `[card number removed]` / `[email removed]` |
 | 3 | Inbox | Click screenshot thumbnails on **`R05`** (`PAY-302`) and **`R10`** (black screen), then click channel tabs | Lightbox opens crisp PNG preview; channel tabs show Discord / Telegram / App Store / Play Store / Beta / Email |
-| 4 | Issues | Select **Daily reward timer resets** -> point to orange **`70%`** badge on **`R14`** -> click **`Not the same`** (or show split + confirm) | `R14` splits into its own issue (`POST /api/issues/{id}/split`) and score recalculates |
-| 5 | Issues | Select **P0 · Paid for gems but nothing arrived** -> **`Confirm merge`** -> **`Find in code`** -> **`Hand off to an engineer`** | Priority shows `P0` (+60 Money); `wallet.js:5` shown; `→ Person` hand-off note generated (no AI Fix button) |
+| 4 | Issues | Select **The daily reward resets when I reopen the game** -> point to orange **`70%`** badge on **`R14`** -> click **`Not the same · Split R14`** (or show split + confirm) | `R14` splits into its own issue (`POST /api/issues/{id}/split`) and score recalculates |
+| 5 | Issues | Select **P0 · Paid for gems but the gems never arrived** -> **`Confirm merge`** -> **`Find in code`** -> **`Hand off to an engineer`** | Priority shows `P0` (+60 Money); `wallet.js:5` shown; `→ Person` hand-off note generated (no AI Fix button) |
 | 6 | Repository | Click **`Repository`** in sidebar -> hover graph nodes (`startup.js`, `battle.js`, `guild.js`) -> toggle **Graph / Tree** | Interactive 0-token dependency graph with bug highlights |
-| 7 | Issues | Select **P1 · Game stays on a black screen after the logo** -> **`Confirm merge`** -> **`Find in code`** | Pinpoints `startup.js:4` (`showScene("home")` before `assets.load("home")`) |
+| 7 | Issues | Select **P1 · After the logo disappears the screen stays black. Cannot enter the game** -> **`Confirm merge`** -> **`Find in code`** | Pinpoints `startup.js:4` (`showScene("home")` before `assets.load("home")`) |
 | 8 | Issues | Click **`Look ahead`** | Finds `battle.js` (reported `R11`) and `guild.js` (**Not reported yet · found before any player**) |
 | 9 | Issues | Click **`Run Codex fix · 3 places`** -> inspect 3-file diff -> click **`Approve fix`** | Branch `codex/fix-I-2` diff shows `startup.js`, `battle.js`, `guild.js`; Gate 2 approves & logs learned pattern |
-| 10 | Replies | Click **`Open replies`** -> switch player tabs (`TH`, `MS`, `ZH`, `EN`) -> click **`Send all`** | Native-language drafts + English operator preview marked `Sent` |
+| 10 | Replies | Click **`Open replies`** -> switch player tabs (`TH`, `MS`, `ZH`, `EN`) -> click **`Send all N drafts`** | Native-language drafts + English operator preview marked `Sent` |
 | 11 | Summary | Click **`Summary`** in sidebar | Shows compression ratio, P0–P3 distribution, Gate 1/2/3 pass rates, guard savings, PII count, learned patterns |
 
 ### Fallback & Recovery Steps
 - **Shared demo modified mid-pitch by another viewer:** Click **`Start over`**, then click **One-Click Guided Demo** again — full state rebuilds in under 2 seconds.
-- **Venue Wi-Fi hiccup:** Switch to local `http://127.0.0.1:8000` running `BR_MOCK=1` with identical code and data; keep presenting without breaking cadence.
-- **Judge asks to see real-LLM execution:** Open the pre-authenticated team-only `https://bugrojak-live.150-109-71-111.sslip.io` tab (behind Caddy Basic Auth) and ingest a new Japanese report (`ロゴが消えたあと、画面が真っ黒のままでゲームに入れません。`) to show live translation, attachment, and native Japanese reply drafting.
+- **Venue Wi-Fi hiccup:** Double-click `离线备用-模拟模式.cmd` and switch to `http://127.0.0.1:8000` (`BR_MOCK=1`, identical code and data, Discord turned off); keep presenting without breaking cadence.
+- **Judge asks to see real-LLM execution:** In the public demo, the Security Sandbox **Japanese Report (5th Lang)** preset already shows a new-language report joining the black-screen issue (mock translation). The real-model instance `https://bugrojak-live.150-109-71-111.sslip.io` (Caddy Basic Auth) only runs a real model once `.env.live` has a working provider: OpenAI blocks Hong Kong server IPs, so use an OpenAI-compatible provider that works from HK (e.g. OpenRouter via `BR_API_BASE_URL`). Until that is set, answer with the 131-test suite and the benchmark numbers instead of a live run.
 
 ---
 

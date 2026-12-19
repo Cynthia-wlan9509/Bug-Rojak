@@ -181,7 +181,7 @@ All production deployment templates live in [`deploy/`](deploy/) and are running
 ## Built with Codex & Verification
 
 - **Parallel multi-agent build**: Four teammates built the initial system in parallel using Codex against shared specs ([`docs/API-SPEC.md`](docs/API-SPEC.md), [`docs/UI-SPEC.md`](docs/UI-SPEC.md), [`docs/DEMO-DATA.md`](docs/DEMO-DATA.md)), merging 33 PRs on site.
-- **Automated test suite**: 129 automated tests passing under `pytest` (119 core + 10 deployment, security, observability, and workflow tests).
+- **Automated test suite**: 131 automated tests passing under `pytest` (119 core + 12 deployment, security, observability, and workflow tests).
 - **Benchmarks & full technical dossier**: See [`docs/SUBMISSION.md`](docs/SUBMISSION.md) for measured accuracy on 55 anonymized real open-source bug reports, code localization scores, honest tool disclosure, and privacy/PNC compliance.
 
 ## Where This Goes

@@ -1263,7 +1263,7 @@
           <//>`),
         Line(L("Use another repository","换一个仓库"),
           L("Paste a folder path on this computer or a public GitHub address. Read-only.","粘贴这台电脑上的文件夹路径，或一个公开的 GitHub 地址。只读。"),
-          html`<${Space}>
+          S.repo_locked ? html`<${Tag}>${L("Off on the public demo","公开演示里已关闭")}<//>` : html`<${Space}>
             <${Input} style=${{width:330}} placeholder="https://github.com/owner/repo" disabled=${isBusy()}
               value=${repoSource} onChange=${value=>{repoSource=value;force();}}/>
             <${Button} ...${actionState(gamePath("repo"),{source:repoSource.trim(),map:mapWanted})}

@@ -97,7 +97,7 @@ Bug Rojak works alongside existing ticketing systems rather than replacing enter
 | Built-in + learned zero-token code patterns | 4 built-in patterns shipped in `app/patterns.py` + automatic rule extraction on every Gate 2 approval |
 | Per-IP rate-limiting enforcement | Verified `429 Too Many Requests` with `Retry-After` above threshold; `/health` exempt; isolated per client IP |
 | Pull requests merged on site | 33 |
-| Automated test suite | 129 automated tests passing (119 core + 10 deployment, security, observability, and workflow tests) |
+| Automated test suite | 131 automated tests passing (119 core + 12 deployment, security, observability, and workflow tests) |
 
 The 55-report grouping evaluation used anonymized public GitHub issues from the open-source game *Cataclysm: Dark Days Ahead* across English, Thai, Malay, and Chinese (some translated for evaluation), graded against maintainer duplicate labels. That external evaluation set is not stored in this repository.
 
