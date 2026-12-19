@@ -413,7 +413,7 @@
     return html`<div className="tour">
       <div className="tour-hd">
         <${Tag} color=${isMock ? "green" : "orangered"} style=${{fontWeight:650}}>
-          ${isMock ? (S.extras ? L("Offline Demo · Mock Mode (0 API cost)","离线演示 · 模拟模式（零费用）") : L("Public Demo · Mock Mode (0 API cost)","公开演示 · 模拟模式（零费用）")) : L("Live Model Mode · Protected","真实模型模式 · 密码保护")}
+          ${isMock ? (["127.0.0.1","localhost"].includes(location.hostname) ? L("Offline Demo · Mock Mode (0 API cost)","离线演示 · 模拟模式（零费用）") : L("Public Demo · Mock Mode (0 API cost)","公开演示 · 模拟模式（零费用）")) : L("Live Model Mode · Protected","真实模型模式 · 密码保护")}
         <//>
         <span className="sub g">${L("3-Minute Guided Judge Walkthrough · 3 Human Gates · Zero-Token Guard","3 分钟评委引导演示 · 3 道人工关卡 · 零 Token 防护")}</span>
         <${Space} wrap size="small">
