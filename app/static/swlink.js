@@ -59,12 +59,12 @@
     html0 = r => html`<div className=${"sw-result "+r.kind}>${r.text}</div>`;
     if (!data) return html`<div className="sw-page"><${Empty} description=${L("No SWLink demo data loaded.","没有加载 SWLink 演示数据。")}/></div>`;
     init(data);
-    const demoTag = html`<${Tag} color="gray" bordered>${L("Demo data · nothing is sent","演示数据 · 不会真的发出")}<//>`;
+    const demoTag = html`<${Tag} color="gray" bordered>${L("Sample data on this page · the live bot is not touched","本页为示例数据 · 不会动到正在运行的机器人")}<//>`;
     const pending = S.queue.filter(q => !approved[q.id] && !rejected[q.id]).length;
 
     const head = html`<div className="sw-head">
       <div className="sw-title">${L("SWLink · Community loop","SWLink · 社区闭环")} ${demoTag}</div>
-      <div className="sw-sub">${L("Bug Rojak fixes the code; SWLink runs the community around it — reports in, approved fixes out, every player hears back.","Bug Rojak 负责修代码，SWLink 负责代码之外的社区：报告进来、批准后的修复出去、每个玩家都收到回音。")}</div>
+      <div className="sw-sub">${L("SWLink is our own community bot, running live for our games in our Discord server on this same machine. Bug Rojak fixes the code; SWLink runs the community around it — reports in, approved fixes out, every player hears back.","SWLink 是我们自己的社区机器人，已经在我们的 Discord 群里为自家游戏实际运行，就跑在这台服务器上。Bug Rojak 负责修代码，SWLink 负责代码之外的社区：报告进来、批准后的修复出去、每个玩家都收到回音。")}</div>
       <div className="sw-stats">
         <${Statistic} title=${L("Personas","人设")} value=${S.personas.length}/>
         <${Statistic} title=${L("Supporters","支持者")} value=${S.supporters.claims.length}/>
