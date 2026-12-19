@@ -98,7 +98,7 @@
 ### Fallback & Recovery Steps
 - **Shared demo modified mid-pitch by another viewer:** Click **`Start over`**, then click **One-Click Guided Demo** again — full state rebuilds in under 2 seconds.
 - **Venue Wi-Fi hiccup:** Double-click `离线备用-模拟模式.cmd` and switch to `http://127.0.0.1:8000` (`BR_MOCK=1`, identical code and data, Discord turned off); keep presenting without breaking cadence.
-- **Judge asks to see real-LLM execution:** In the public demo, the Security Sandbox **Japanese Report (5th Lang)** preset already shows a new-language report joining the black-screen issue (mock translation). The real-model instance `https://bugrojak-live.150-109-71-111.sslip.io` (Caddy Basic Auth) only runs a real model once `.env.live` has a working provider: OpenAI blocks Hong Kong server IPs, so use an OpenAI-compatible provider that works from HK (e.g. OpenRouter via `BR_API_BASE_URL`). Until that is set, answer with the 131-test suite and the benchmark numbers instead of a live run.
+- **Judge asks to see real-LLM execution:** Open the team-only `https://bugrojak-live.150-109-71-111.sslip.io` tab (Caddy Basic Auth, top bar shows `deepseek-flash connected`). Click **`Start over`** -> **One-Click 3-Min Demo**: DeepSeek-V4.1-Flash really reads all 18 reports, including the two screenshot-only ones (about 22 s on a cold run, a few seconds when the same prompts are cached). Then send the **Japanese Report** preset from the Security Sandbox: it is translated and joins the black-screen issue in a few seconds, and Japanese reply drafts are generated.
 
 ---
 
