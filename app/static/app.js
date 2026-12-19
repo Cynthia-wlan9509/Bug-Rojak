@@ -509,7 +509,7 @@
       <${Select} style=${{width:200}} value=${S.cur} disabled=${isBusy()} onChange=${id=>openGame(id,force)}
         options=${S.games.map(game=>({value:game.id,label:`${game.name} · ${stage(game.stage)}`}))}/>
       <span className="sub">/ ${L(...pages[page])}</span><span className="g"/>
-      <${Badge} status=${S.agent ? "success" : "default"} text=${S.agent ? L("Codex connected","Codex 已连接") : L("No agent yet","还没选模型")}/>
+      <${Badge} status=${S.agent ? "success" : "default"} text=${!S.agent ? L("No agent yet","还没选模型") : S.agent==="api" && S.mode!=="mock" && S.api.model ? L(`${S.api.model} connected`,`${S.api.model} 已连接`) : L("Codex connected","Codex 已连接")}/>
       <${Button} ...${actionState(gamePath("import"))} onClick=${()=>importReports(force)}>${L("Import","导入")}<//>
       ${runButton(force,G.imported && !G.ran ? "primary" : "secondary")}
       <${Button} type="text" ...${actionState("/reset")} onClick=${()=>reset(force)}>${L("Start over","从头再来")}<//>
